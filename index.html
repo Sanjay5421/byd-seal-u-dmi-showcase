@@ -1,0 +1,1858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BYD Seal U DM-i — Interactive 3D Engineering Showcase</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128, OrbitControls & GLTFLoader -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <!-- Google Fonts: Plus Jakarta Sans, Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            garage: {
+              950: '#04070d',
+              900: '#090f1a',
+              800: '#111a2e',
+              700: '#1c2842',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    html {
+      scroll-behavior: smooth;
+    }
+
+    /* Studio Showroom Radial Backdrop */
+    .garage-bg {
+      background:
+        radial-gradient(ellipse 75% 55% at 50% 38%, #11223b 0%, #070c17 62%, #03050a 100%);
+    }
+
+    /* Subtle Architectural Dot Grid for Presentation Deck */
+    .deck-pattern {
+      background-color: #f1f5f9;
+      background-image: radial-gradient(#cbd5e1 0.85px, transparent 0.85px);
+      background-size: 22px 22px;
+    }
+
+    /* 3D Projected Hotspot Pins */
+    .hotspot-pin {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      transition: opacity 0.25s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 15;
+    }
+    .hotspot-pin:hover {
+      transform: translate(-50%, -50%) scale(1.12);
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.85); opacity: 0.9; }
+      75% { transform: scale(2.2); opacity: 0; }
+      100% { transform: scale(2.2); opacity: 0; }
+    }
+    .hotspot-pulse {
+      animation: pulseRing 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+
+    /* Slide Content Crossfade & Rise */
+    @keyframes slideReveal {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .slide-animate {
+      animation: slideReveal 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Subtle Bounce for Scroll Down Cue */
+    @keyframes floatDown {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(4px); }
+    }
+    .scroll-cue-bounce {
+      animation: floatDown 1.8s ease-in-out infinite;
+    }
+
+    /* Custom Scrollbar for Tab Strip */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen w-full overflow-x-hidden deck-pattern text-slate-900 font-sans select-none antialiased">
+
+  <!-- ===================================================================== -->
+  <!-- 0. STICKY TOP NAVIGATION HEADER                                       -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-50 w-full bg-garage-950/90 backdrop-blur-xl border-b border-white/10 shadow-[0_8px_30px_rgba(0,0,0,0.45)]">
+    <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-2.5">
+      <!-- Brand / Vehicle Model Badge -->
+      <div class="flex items-center gap-3">
+        <button
+          onclick="selectSubsystem(0, true, true)"
+          class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500/25 to-blue-600/20 border border-cyan-400/40 text-cyan-300 font-mono font-bold text-xs shadow-[0_0_15px_rgba(6,182,212,0.2)] hover:border-cyan-300 transition cursor-pointer"
+          title="Return to 3D Overview"
+        >
+          3D
+        </button>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-display text-white font-bold tracking-wide text-sm sm:text-base uppercase">BYD SEAL U DM-i</h1>
+            <span class="hidden sm:inline-flex items-center gap-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2 py-0.5 font-mono text-[10px] font-semibold text-cyan-300">
+              <span class="h-1.5 w-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
+              SUPER DM HYBRID
+            </span>
+          </div>
+          <p class="hidden md:block text-[10px] font-mono tracking-wider text-slate-400">TEAM T35 · POWERTRAIN & ARCHITECTURE INSPECTOR</p>
+        </div>
+      </div>
+
+      <!-- Subsystem Pill Tabs -->
+      <nav id="nav-tabs" aria-label="Vehicle Subsystems" class="no-scrollbar flex items-center gap-1.5 overflow-x-auto max-w-full py-0.5">
+        <!-- Populated dynamically by JS -->
+      </nav>
+
+      <!-- Quick Prev / Next & Camera Reset Controls -->
+      <div class="flex items-center gap-1.5">
+        <button
+          onclick="stepSubsystem(-1)"
+          aria-label="Previous Subsystem"
+          title="Previous Subsystem (Left Arrow)"
+          class="p-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-cyan-400/50 text-slate-200 transition cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+        <button
+          onclick="stepSubsystem(1)"
+          aria-label="Next Subsystem"
+          title="Next Subsystem (Right Arrow)"
+          class="p-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-cyan-400/50 text-slate-200 transition cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+        <button
+          id="btn-reset-cam"
+          onclick="selectSubsystem(0, true, true)"
+          title="Reset Camera to Full Vehicle (Key: 1 or Esc)"
+          class="hidden xl:flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 hover:border-cyan-400/50 hover:text-cyan-300 px-3 py-2 text-[11px] font-mono font-semibold text-slate-300 transition cursor-pointer ml-1"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+          </svg>
+          RESET VIEW
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- 1. HERO 3D VIEWPORT: THREE.JS GARAGE SHOWROOM STAGE                   -->
+  <!-- ===================================================================== -->
+  <section id="garage-viewport" class="relative h-[70vh] min-h-[480px] max-h-[740px] w-full garage-bg overflow-hidden border-b border-cyan-500/30 flex flex-col justify-between">
+
+    <!-- Full-Bleed WebGL Canvas Container -->
+    <div id="three-container" class="absolute inset-0 z-0 cursor-grab active:cursor-grabbing"></div>
+
+    <!-- GLB Loading Status Indicator -->
+    <div id="model-loader-badge" class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+      <div class="flex items-center gap-3 rounded-2xl bg-garage-950/90 border border-cyan-400/40 px-5 py-3 font-mono text-xs text-cyan-300 shadow-2xl backdrop-blur-md">
+        <span class="h-2.5 w-2.5 rounded-full bg-cyan-400 animate-ping"></span>
+        <span>INITIALIZING 3D VEHICLE MODEL...</span>
+      </div>
+    </div>
+
+    <!-- 3D-Projected Hotspot Pins Overlay Layer -->
+    <div id="hotspots-layer" class="pointer-events-none absolute inset-0 z-15 overflow-hidden">
+      <!-- Pins injected and projected every animation frame -->
+    </div>
+
+    <!-- Studio Ceiling Overhead Light Strips -->
+    <div class="pointer-events-none absolute top-0 inset-x-0 z-10 flex justify-center gap-16 opacity-60">
+      <div class="h-1 w-48 sm:w-72 rounded-b-full bg-gradient-to-r from-transparent via-cyan-300 to-transparent shadow-[0_0_25px_rgba(34,211,238,0.85)]"></div>
+      <div class="hidden md:block h-1 w-72 rounded-b-full bg-gradient-to-r from-transparent via-sky-200 to-transparent shadow-[0_0_25px_rgba(186,230,253,0.75)]"></div>
+      <div class="h-1 w-48 sm:w-72 rounded-b-full bg-gradient-to-r from-transparent via-cyan-300 to-transparent shadow-[0_0_25px_rgba(34,211,238,0.85)]"></div>
+    </div>
+
+    <!-- HUD Telemetry Overlay -->
+    <div class="pointer-events-none relative z-10 flex-1 flex flex-col justify-between max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-4">
+      <div class="flex justify-between items-start gap-4">
+        <!-- Top-Left Camera & Active System Readout -->
+        <div class="rounded-xl border border-white/10 bg-garage-950/65 backdrop-blur-md px-3.5 py-2.5 shadow-lg">
+          <div class="flex items-center gap-2">
+            <span id="hud-accent-dot" class="h-2 w-2 rounded-full bg-cyan-400"></span>
+            <span class="font-mono text-[10px] tracking-widest text-slate-400 uppercase">ACTIVE VIEWPORT</span>
+          </div>
+          <div id="hud-target-name" class="font-mono text-xs sm:text-sm font-bold text-white mt-0.5">01. FULL VEHICLE ARCHITECTURE</div>
+          <div id="hud-cam-coords" class="font-mono text-[10px] text-slate-400 mt-0.5">CAM: [-3.75, 1.95, 4.15]</div>
+        </div>
+
+        <!-- Top-Right Interactive Controls: Cutaway Toggle + Key Hints -->
+        <div class="flex items-center gap-2.5">
+          <button
+            id="btn-xray-toggle"
+            onclick="toggleXray()"
+            title="Toggle Exterior Cutaway X-Ray (Key: X)"
+            class="pointer-events-auto flex items-center gap-2 rounded-xl border border-white/15 bg-garage-950/75 hover:border-cyan-400/60 px-3.5 py-2 font-mono text-[11px] font-semibold text-slate-200 backdrop-blur-md shadow-lg transition cursor-pointer"
+          >
+            <span id="xray-indicator" class="h-2 w-2 rounded-full bg-slate-500"></span>
+            <span>X-RAY CUTAWAY</span>
+          </button>
+
+          <div class="hidden lg:flex items-center gap-2 rounded-xl border border-white/10 bg-garage-950/65 backdrop-blur-md px-3.5 py-2 text-right shadow-lg">
+            <div>
+              <div class="font-mono text-[9px] tracking-widest text-slate-400 uppercase">SHORTCUTS</div>
+              <div class="font-mono text-[11px] text-slate-300">
+                <span class="px-1.5 py-0.5 rounded bg-white/10 text-cyan-300">←</span>
+                <span class="px-1.5 py-0.5 rounded bg-white/10 text-cyan-300">→</span>
+                <span class="px-1.5 py-0.5 rounded bg-white/10 text-cyan-300">1–5</span>
+                <span class="px-1.5 py-0.5 rounded bg-white/10 text-cyan-300">X</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-between items-end gap-4">
+        <!-- Bottom-Left Basis Badge -->
+        <div class="rounded-xl border border-white/10 bg-garage-950/65 backdrop-blur-md px-3 py-2 shadow-lg">
+          <span id="hud-unit-tag" class="inline-block font-mono text-[11px] font-semibold text-cyan-300">
+            ARCHITECTURE // FULL VEHICLE
+          </span>
+        </div>
+
+        <!-- Center Scroll-Down Cue -->
+        <a
+          href="#ppt-deck"
+          class="pointer-events-auto flex items-center gap-2 rounded-full bg-garage-950/85 hover:bg-slate-900 border border-white/15 hover:border-cyan-400/50 px-4 py-2 font-mono text-[11px] text-slate-200 shadow-[0_6px_25px_rgba(0,0,0,0.5)] backdrop-blur-md transition"
+        >
+          <span>Technical Specifications & Analysis</span>
+          <span class="scroll-cue-bounce text-cyan-400 font-bold">↓</span>
+        </a>
+
+        <!-- Bottom-Right Quick Prev/Next Arrows -->
+        <div class="pointer-events-auto hidden sm:flex items-center gap-1.5">
+          <button
+            onclick="stepSubsystem(-1)"
+            aria-label="Previous Subsystem"
+            class="p-2.5 rounded-xl bg-garage-950/80 hover:bg-white/10 border border-white/15 hover:border-cyan-400/50 text-slate-200 backdrop-blur-md shadow-lg transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+          <button
+            onclick="stepSubsystem(1)"
+            aria-label="Next Subsystem"
+            class="p-2.5 rounded-xl bg-garage-950/80 hover:bg-white/10 border border-white/15 hover:border-cyan-400/50 text-slate-200 backdrop-blur-md shadow-lg transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 2. FULL-PAGE PRESENTATION DECK (SCROLLABLE)                           -->
+  <!-- ===================================================================== -->
+  <main id="ppt-deck" class="w-full text-slate-900">
+    <div id="slide-container" class="max-w-[1280px] mx-auto px-4 sm:px-8 pt-9 pb-20 space-y-7">
+
+      <!-- SLIDE HEADER & KEY TAKEAWAY BANNER -->
+      <section class="relative overflow-hidden bg-white rounded-2xl border border-slate-200/90 shadow-[0_4px_20px_rgba(15,23,42,0.04)] p-6 sm:p-8">
+        <!-- Dynamic Top Accent Bar -->
+        <div id="slide-top-bar" class="absolute top-0 inset-x-0 h-1 bg-cyan-500 transition-colors duration-300"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-5">
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span id="slide-unit-badge" class="rounded-md bg-slate-900 text-cyan-400 font-mono text-xs font-semibold px-3 py-1 tracking-wide">
+                ARCHITECTURE // FULL VEHICLE
+              </span>
+              <span class="font-mono text-xs text-slate-400">BYD SEAL U DM-i TECHNICAL SPECIFICATION</span>
+            </div>
+            <h2 id="slide-title" class="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+              BYD Seal U DM-i — Plug-In Hybrid Architecture
+            </h2>
+          </div>
+
+          <!-- Presenter Slide Counter & Progress Dots -->
+          <div class="flex items-center gap-3">
+            <div id="slide-dots" class="flex items-center gap-1.5"></div>
+            <div class="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-1.5 font-mono text-xs font-bold text-slate-700">
+              SLIDE <span id="slide-counter" class="text-cyan-600">01 / 05</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Executive / Key Takeaway Banner -->
+        <div id="takeaway-box" class="mt-5 flex items-start gap-3.5 rounded-xl bg-slate-50/90 border border-slate-200/80 p-4 sm:p-5">
+          <div id="takeaway-icon" class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-cyan-600 text-white font-mono text-xs font-bold shadow-sm">
+            ★
+          </div>
+          <div>
+            <div id="takeaway-label" class="font-mono text-[11px] font-bold uppercase tracking-wider text-cyan-800">Key Subsystem Takeaway</div>
+            <p id="slide-takeaway" class="mt-1 text-sm sm:text-[15px] text-slate-700 leading-relaxed">
+              Loading…
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4-CARD KPI METRIC STRIP -->
+      <section aria-label="Subsystem Key Metrics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        <div id="kpi-strip" class="contents">
+          <!-- 4 KPI Cards injected dynamically -->
+        </div>
+      </section>
+
+      <!-- FULL-WIDTH STRUCTURED ENGINEERING SPECIFICATION TABLE -->
+      <section class="bg-white rounded-2xl border border-slate-200/90 shadow-[0_4px_20px_rgba(15,23,42,0.04)] p-6 sm:p-8">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+          <div>
+            <h3 class="font-display text-base sm:text-lg font-bold text-slate-900">Engineering Parameters & Design Matrix</h3>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Published specifications and values derived from the team workbooks (Units 1–3)</p>
+          </div>
+          <span class="font-mono text-[11px] font-medium text-slate-500 bg-slate-100 border border-slate-200 px-3 py-1 rounded-lg">
+            T35 // SOURCED DATA
+          </span>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-900 text-slate-200 text-[11px] font-mono font-semibold uppercase tracking-wider">
+                <th class="py-3.5 px-4">Parameter Name</th>
+                <th class="py-3.5 px-4">Symbol</th>
+                <th class="py-3.5 px-4">Rated / Nominal</th>
+                <th class="py-3.5 px-4">Peak / Limit</th>
+                <th class="py-3.5 px-4">Unit</th>
+                <th class="py-3.5 px-4">Basis</th>
+              </tr>
+            </thead>
+            <tbody id="spec-table-body" class="divide-y divide-slate-200 text-sm">
+              <!-- Rows injected dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 2-COLUMN ANALYTICAL BREAKDOWN: NOTES & FORMULAS (LEFT) + LARGE CHART SLOT (RIGHT) -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-7 items-stretch">
+
+        <!-- Left Column (5 cols): Engineering Notes, Equations & Operating Modes -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-[0_4px_20px_rgba(15,23,42,0.04)] p-6 sm:p-7 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-5">
+              <h3 class="font-display text-base sm:text-lg font-bold text-slate-900">Analytical Notes & Governing Physics</h3>
+              <span class="font-mono text-[11px] text-slate-500 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-md">MODELING</span>
+            </div>
+
+            <div id="notes-container" class="space-y-4">
+              <!-- Analytical cards injected dynamically -->
+            </div>
+          </div>
+
+          <!-- Governing Formula Callout Box -->
+          <div class="mt-6 rounded-xl bg-garage-950 text-slate-100 p-4 sm:p-5 border border-slate-800 shadow-inner">
+            <div class="flex items-center justify-between mb-2">
+              <span id="formula-label" class="font-mono text-[10px] font-semibold uppercase tracking-widest text-cyan-400">Governing Relation</span>
+              <span class="font-mono text-[10px] text-slate-500">EQ. REF</span>
+            </div>
+            <div id="slide-formula" class="font-mono text-xs sm:text-sm text-cyan-100 overflow-x-auto py-1">
+              P_total(t) = P_ICE(t) · η_mech + P_batt(t) · η_inv · η_motor
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column (7 cols): Large Interactive / SVG Chart & Performance Envelope Slot -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-[0_4px_20px_rgba(15,23,42,0.04)] p-6 sm:p-7 flex flex-col justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 id="chart-slot-title" class="font-display text-base sm:text-lg font-bold text-slate-900">
+                Performance Characteristic & Drive Profile
+              </h3>
+              <p id="chart-slot-subtitle" class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                Loading…
+              </p>
+            </div>
+            <span id="chart-pill-badge" class="font-mono text-[11px] font-semibold text-cyan-700 bg-cyan-50 border border-cyan-200 px-2.5 py-1 rounded-md">
+              PLOT CANVAS
+            </span>
+          </div>
+
+          <div id="chart-tabs" class="flex flex-wrap gap-1.5 mb-3"></div>
+          <div class="relative flex-1 rounded-xl border border-slate-200 bg-slate-50/70 p-3 overflow-hidden">
+            <div id="chart-readout" class="font-mono text-[11px] text-slate-500 h-4 mb-1 truncate">Hover the plot to read values</div>
+            <div id="chart-canvas" class="w-full"></div>
+          </div>
+          <div id="chart-legend" class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-mono text-slate-600"></div>
+        </div>
+
+      </section>
+
+      <!-- BOTTOM PRESENTER SLIDE NAVIGATION FOOTER -->
+      <footer class="pt-4 border-t border-slate-300/80 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <button
+          onclick="stepSubsystem(-1)"
+          class="w-full sm:w-auto flex items-center justify-center gap-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 hover:border-slate-400 px-5 py-3 text-sm font-semibold text-slate-800 shadow-sm transition cursor-pointer"
+        >
+          <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+          <span>Previous: <strong id="prev-slide-label" class="font-mono text-xs text-slate-600">05. Inverter & Motor</strong></span>
+        </button>
+
+        <button
+          onclick="scrollToTop3D()"
+          class="w-full sm:w-auto flex items-center justify-center gap-2 rounded-xl bg-garage-950 hover:bg-slate-800 text-cyan-300 border border-slate-700 px-5 py-3 font-mono text-xs font-semibold shadow-sm transition cursor-pointer"
+        >
+          <span>↑ RETURN TO 3D SHOWROOM STAGE</span>
+        </button>
+
+        <button
+          id="btn-next-slide"
+          onclick="stepSubsystem(1)"
+          class="w-full sm:w-auto flex items-center justify-center gap-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white px-5 py-3 text-sm font-semibold shadow-sm transition cursor-pointer"
+        >
+          <span>Next: <strong id="next-slide-label" class="font-mono text-xs text-white/90">02. Powertrain</strong></span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      </footer>
+
+    </div>
+  </main>
+
+  <!-- FLOATING "↑ 3D VIEW" PILL BUTTON (APPEARS WHEN SCROLLED PAST 3D STAGE) -->
+  <button
+    id="floating-top-btn"
+    onclick="scrollToTop3D()"
+    aria-label="Scroll back up to 3D Vehicle View"
+    class="fixed bottom-6 right-6 z-40 translate-y-20 opacity-0 pointer-events-none flex items-center gap-2 rounded-full bg-garage-950/95 hover:bg-slate-900 text-cyan-300 border border-cyan-400/50 px-4 py-2.5 font-mono text-xs font-bold shadow-[0_8px_25px_rgba(0,0,0,0.45)] backdrop-blur-md transition-all duration-300 cursor-pointer"
+  >
+    <span class="text-cyan-400 text-sm">↑</span>
+    <span>3D VIEW</span>
+  </button>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT CONTROLLER: THREE.JS 3D STAGE + PRESENTATION STATE MACHINE -->
+  <!-- ===================================================================== -->
+  <script>
+    const MIDC = {"v":[0,0,0,0,0,0,0,0,0,0,0,0,3.75,7.5,11.25,15,15,15,15,15,15,15,15,15,12.5,10,6.6667,3.3333,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,6,9,12,15,15,15,18.4,21.8,25.2,28.6,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,29.25,26.5,23.75,21,18.25,15.5,12.75,10,6.6667,3.3333,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,6,9,12,15,15,15,17.2222,19.4444,21.6667,23.8889,26.1111,28.3333,30.5556,32.7778,35,35,35,36.875,38.75,40.625,42.5,44.375,46.25,48.125,50,50,50,50,50,50,50,50,50,50,50,50,50,48.125,46.25,44.375,42.5,40.625,38.75,36.875,35,35,35,35,35,35,35,35,35,35,35,35,35,35,33.5,32,28.8571,25.7143,22.5714,19.4286,16.2857,13.1429,10,6.6667,3.3333,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3.75,7.5,11.25,15,15,15,15,15,15,15,15,15,12.5,10,6.6667,3.3333,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,6,9,12,15,15,15,18.4,21.8,25.2,28.6,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,29.25,26.5,23.75,21,18.25,15.5,12.75,10,6.6667,3.3333,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,6,9,12,15,15,15,17.2222,19.4444,21.6667,23.8889,26.1111,28.3333,30.5556,32.7778,35,35,35,36.875,38.75,40.625,42.5,44.375,46.25,48.125,50,50,50,50,50,50,50,50,50,50,50,50,50,48.125,46.25,44.375,42.5,40.625,38.75,36.875,35,35,35,35,35,35,35,35,35,35,35,35,35,35,33.5,32,28.8571,25.7143,22.5714,19.4286,16.2857,13.1429,10,6.6667,3.3333,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3.75,7.5,11.25,15,15,15,15,15,15,15,15,15,12.5,10,6.6667,3.3333,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,6,9,12,15,15,15,18.4,21.8,25.2,28.6,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,29.25,26.5,23.75,21,18.25,15.5,12.75,10,6.6667,3.3333,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,6,9,12,15,15,15,17.2222,19.4444,21.6667,23.8889,26.1111,28.3333,30.5556,32.7778,35,35,35,36.875,38.75,40.625,42.5,44.375,46.25,48.125,50,50,50,50,50,50,50,50,50,50,50,50,50,48.125,46.25,44.375,42.5,40.625,38.75,36.875,35,35,35,35,35,35,35,35,35,35,35,35,35,35,33.5,32,28.8571,25.7143,22.5714,19.4286,16.2857,13.1429,10,6.6667,3.3333,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3.75,7.5,11.25,15,15,15,15,15,15,15,15,15,12.5,10,6.6667,3.3333,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,6,9,12,15,15,15,18.4,21.8,25.2,28.6,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,29.25,26.5,23.75,21,18.25,15.5,12.75,10,6.6667,3.3333,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,6,9,12,15,15,15,17.2222,19.4444,21.6667,23.8889,26.1111,28.3333,30.5556,32.7778,35,35,35,36.875,38.75,40.625,42.5,44.375,46.25,48.125,50,50,50,50,50,50,50,50,50,50,50,50,50,48.125,46.25,44.375,42.5,40.625,38.75,36.875,35,35,35,35,35,35,35,35,35,35,35,35,35,35,33.5,32,28.8571,25.7143,22.5714,19.4286,16.2857,13.1429,10,6.6667,3.3333,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,6,9,12,15,15,15,17.2222,19.4444,21.6667,23.8889,26.1111,28.3333,30.5556,32.7778,35,35,35,36.875,38.75,40.625,42.5,44.375,46.25,48.125,50,50,50,51.5385,53.0769,54.6154,56.1538,57.6923,59.2308,60.7692,62.3077,63.8462,65.3846,66.9231,68.4615,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,67.5,65,62.5,60,57.5,55,52.5,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,51.5385,53.0769,54.6154,56.1538,57.6923,59.2308,60.7692,62.3077,63.8462,65.3846,66.9231,68.4615,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70,70.8333,71.6667,72.5,73.3333,74.1667,75,75.8333,76.6667,77.5,78.3333,79.1667,80,80.8333,81.6667,82.5,83.3333,84.1667,85,85.8333,86.6667,87.5,88.3333,89.1667,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,87.5,85,82.5,80,76.25,72.5,68.75,65,61.25,57.5,53.75,50,45,40,35,30,25,20,15,10,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"pw":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,2.5,5.0,7.5,10.0,0.9,0.9,0.9,0.9,0.9,0.9,0.9,0.9,-4.3,-3.5,-3.2,-1.6,-0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.6,3.2,4.9,6.5,8.2,0.9,0.9,11.2,13.3,15.4,17.6,19.8,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,-11.0,-10.0,-9.0,-8.0,-7.0,-6.0,-4.9,-3.9,-3.2,-1.6,-0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.6,3.2,4.9,6.5,8.2,0.9,0.9,7.2,8.2,9.1,10.1,11.1,12.0,13.0,14.0,15.0,2.5,2.5,13.8,14.6,15.4,16.2,17.0,17.8,18.6,19.4,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,-10.5,-10.2,-9.9,-9.5,-9.2,-8.8,-8.5,-8.1,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,-5.8,-5.5,-12.7,-11.4,-10.0,-8.7,-7.3,-5.9,-4.5,-3.2,-1.6,-0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,2.5,5.0,7.5,10.0,0.9,0.9,0.9,0.9,0.9,0.9,0.9,0.9,-4.3,-3.5,-3.2,-1.6,-0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.6,3.2,4.9,6.5,8.2,0.9,0.9,11.2,13.3,15.4,17.6,19.8,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,-11.0,-10.0,-9.0,-8.0,-7.0,-6.0,-4.9,-3.9,-3.2,-1.6,-0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.6,3.2,4.9,6.5,8.2,0.9,0.9,7.2,8.2,9.1,10.1,11.1,12.0,13.0,14.0,15.0,2.5,2.5,13.8,14.6,15.4,16.2,17.0,17.8,18.6,19.4,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,-10.5,-10.2,-9.9,-9.5,-9.2,-8.8,-8.5,-8.1,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,-5.8,-5.5,-12.7,-11.4,-10.0,-8.7,-7.3,-5.9,-4.5,-3.2,-1.6,-0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,2.5,5.0,7.5,10.0,0.9,0.9,0.9,0.9,0.9,0.9,0.9,0.9,-4.3,-3.5,-3.2,-1.6,-0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.6,3.2,4.9,6.5,8.2,0.9,0.9,11.2,13.3,15.4,17.6,19.8,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,-11.0,-10.0,-9.0,-8.0,-7.0,-6.0,-4.9,-3.9,-3.2,-1.6,-0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.6,3.2,4.9,6.5,8.2,0.9,0.9,7.2,8.2,9.1,10.1,11.1,12.0,13.0,14.0,15.0,2.5,2.5,13.8,14.6,15.4,16.2,17.0,17.8,18.6,19.4,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,-10.5,-10.2,-9.9,-9.5,-9.2,-8.8,-8.5,-8.1,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,-5.8,-5.5,-12.7,-11.4,-10.0,-8.7,-7.3,-5.9,-4.5,-3.2,-1.6,-0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,2.5,5.0,7.5,10.0,0.9,0.9,0.9,0.9,0.9,0.9,0.9,0.9,-4.3,-3.5,-3.2,-1.6,-0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.6,3.2,4.9,6.5,8.2,0.9,0.9,11.2,13.3,15.4,17.6,19.8,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,2.2,-11.0,-10.0,-9.0,-8.0,-7.0,-6.0,-4.9,-3.9,-3.2,-1.6,-0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.6,3.2,4.9,6.5,8.2,0.9,0.9,7.2,8.2,9.1,10.1,11.1,12.0,13.0,14.0,15.0,2.5,2.5,13.8,14.6,15.4,16.2,17.0,17.8,18.6,19.4,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,-10.5,-10.2,-9.9,-9.5,-9.2,-8.8,-8.5,-8.1,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,-5.8,-5.5,-12.7,-11.4,-10.0,-8.7,-7.3,-5.9,-4.5,-3.2,-1.6,-0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.6,3.2,4.9,6.5,8.2,0.9,0.9,7.2,8.2,9.1,10.1,11.1,12.0,13.0,14.0,15.0,2.5,2.5,13.8,14.6,15.4,16.2,17.0,17.8,18.6,19.4,4.3,4.3,17.3,17.9,18.6,19.2,19.8,20.5,21.1,21.8,22.5,23.2,23.9,24.6,25.3,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,-19.8,-19.3,-18.8,-18.3,-17.7,-17.1,-16.5,-15.9,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,4.3,17.3,17.9,18.6,19.2,19.8,20.5,21.1,21.8,22.5,23.2,23.9,24.6,25.3,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,8.0,17.7,18.0,18.3,18.6,18.9,19.2,19.6,19.9,20.2,20.6,20.9,21.2,21.6,21.9,22.3,22.6,23.0,23.4,23.8,24.1,24.5,24.9,25.3,25.7,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,13.6,-22.5,-22.3,-22.1,-21.8,-36.6,-35.3,-33.9,-32.4,-30.9,-29.3,-27.6,-25.9,-32.7,-29.2,-25.7,-22.2,-18.6,-14.9,-11.2,-7.5,-3.8,-0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"pb":[0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,3.1,6.0,8.8,11.7,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,-1.6,-1.2,-1.1,-0.4,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,2.1,4.0,5.9,7.7,9.6,1.3,1.3,13.1,15.5,17.9,20.4,22.9,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,-4.5,-4.1,-3.6,-3.2,-2.8,-2.3,-1.9,-1.4,-1.1,-0.4,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,2.1,4.0,5.9,7.7,9.6,1.3,1.3,8.5,9.6,10.7,11.8,12.9,14.0,15.2,16.3,17.5,3.1,3.1,16.1,17.0,17.9,18.8,19.7,20.6,21.5,22.5,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,-4.3,-4.2,-4.0,-3.9,-3.7,-3.6,-3.4,-3.2,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,-2.2,-2.1,-5.3,-4.7,-4.1,-3.5,-2.9,-2.3,-1.7,-1.1,-0.4,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,3.1,6.0,8.8,11.7,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,-1.6,-1.2,-1.1,-0.4,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,2.1,4.0,5.9,7.7,9.6,1.3,1.3,13.1,15.5,17.9,20.4,22.9,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,-4.5,-4.1,-3.6,-3.2,-2.8,-2.3,-1.9,-1.4,-1.1,-0.4,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,2.1,4.0,5.9,7.7,9.6,1.3,1.3,8.5,9.6,10.7,11.8,12.9,14.0,15.2,16.3,17.5,3.1,3.1,16.1,17.0,17.9,18.8,19.7,20.6,21.5,22.5,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,-4.3,-4.2,-4.0,-3.9,-3.7,-3.6,-3.4,-3.2,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,-2.2,-2.1,-5.3,-4.7,-4.1,-3.5,-2.9,-2.3,-1.7,-1.1,-0.4,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,3.1,6.0,8.8,11.7,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,-1.6,-1.2,-1.1,-0.4,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,2.1,4.0,5.9,7.7,9.6,1.3,1.3,13.1,15.5,17.9,20.4,22.9,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,-4.5,-4.1,-3.6,-3.2,-2.8,-2.3,-1.9,-1.4,-1.1,-0.4,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,2.1,4.0,5.9,7.7,9.6,1.3,1.3,8.5,9.6,10.7,11.8,12.9,14.0,15.2,16.3,17.5,3.1,3.1,16.1,17.0,17.9,18.8,19.7,20.6,21.5,22.5,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,-4.3,-4.2,-4.0,-3.9,-3.7,-3.6,-3.4,-3.2,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,-2.2,-2.1,-5.3,-4.7,-4.1,-3.5,-2.9,-2.3,-1.7,-1.1,-0.4,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,3.1,6.0,8.8,11.7,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,-1.6,-1.2,-1.1,-0.4,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,2.1,4.0,5.9,7.7,9.6,1.3,1.3,13.1,15.5,17.9,20.4,22.9,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,2.8,-4.5,-4.1,-3.6,-3.2,-2.8,-2.3,-1.9,-1.4,-1.1,-0.4,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,2.1,4.0,5.9,7.7,9.6,1.3,1.3,8.5,9.6,10.7,11.8,12.9,14.0,15.2,16.3,17.5,3.1,3.1,16.1,17.0,17.9,18.8,19.7,20.6,21.5,22.5,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,-4.3,-4.2,-4.0,-3.9,-3.7,-3.6,-3.4,-3.2,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,3.1,-2.2,-2.1,-5.3,-4.7,-4.1,-3.5,-2.9,-2.3,-1.7,-1.1,-0.4,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,2.1,4.0,5.9,7.7,9.6,1.3,1.3,8.5,9.6,10.7,11.8,12.9,14.0,15.2,16.3,17.5,3.1,3.1,16.1,17.0,17.9,18.8,19.7,20.6,21.5,22.5,5.2,5.2,20.1,20.8,21.5,22.2,22.9,23.7,24.4,25.2,26.0,26.8,27.6,28.4,29.2,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,-8.4,-8.2,-7.9,-7.7,-7.5,-7.2,-6.9,-6.6,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,5.2,20.1,20.8,21.5,22.2,22.9,23.7,24.4,25.2,26.0,26.8,27.6,28.4,29.2,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,9.4,20.5,20.8,21.2,21.6,21.9,22.3,22.6,23.0,23.4,23.8,24.2,24.6,25.0,25.4,25.8,26.2,26.6,27.0,27.4,27.9,28.3,28.7,29.2,29.6,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,15.8,-9.6,-9.5,-9.3,-9.2,-15.7,-15.2,-14.5,-13.9,-13.2,-12.5,-11.8,-11.1,-14.0,-12.5,-11.0,-9.4,-7.8,-6.2,-4.6,-3.0,-1.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3],"soc":[90.0,90.0,90.0,90.0,90.0,90.0,90.0,90.0,90.0,90.0,90.0,90.0,89.99,89.98,89.97,89.95,89.95,89.95,89.94,89.94,89.94,89.94,89.94,89.93,89.94,89.94,89.94,89.94,89.94,89.94,89.94,89.94,89.94,89.94,89.94,89.94,89.94,89.94,89.94,89.94,89.93,89.93,89.93,89.93,89.93,89.93,89.93,89.93,89.93,89.93,89.93,89.92,89.91,89.9,89.89,89.88,89.88,89.86,89.84,89.81,89.78,89.75,89.74,89.74,89.73,89.73,89.72,89.72,89.72,89.71,89.71,89.7,89.7,89.69,89.69,89.69,89.68,89.68,89.67,89.67,89.66,89.66,89.66,89.65,89.65,89.64,89.65,89.66,89.66,89.67,89.67,89.67,89.68,89.68,89.68,89.68,89.68,89.68,89.68,89.68,89.68,89.68,89.68,89.68,89.68,89.68,89.68,89.68,89.67,89.67,89.67,89.67,89.67,89.67,89.67,89.67,89.67,89.67,89.67,89.66,89.65,89.64,89.63,89.62,89.62,89.61,89.59,89.58,89.56,89.54,89.52,89.5,89.47,89.45,89.44,89.44,89.41,89.39,89.36,89.33,89.3,89.27,89.24,89.2,89.19,89.19,89.18,89.17,89.16,89.16,89.15,89.14,89.13,89.12,89.12,89.11,89.11,89.12,89.13,89.13,89.14,89.14,89.15,89.15,89.15,89.14,89.14,89.14,89.13,89.12,89.12,89.12,89.11,89.11,89.1,89.1,89.09,89.09,89.1,89.11,89.11,89.12,89.12,89.13,89.13,89.14,89.14,89.14,89.14,89.14,89.14,89.14,89.14,89.14,89.13,89.13,89.13,89.13,89.13,89.13,89.13,89.13,89.13,89.13,89.13,89.13,89.13,89.12,89.11,89.1,89.08,89.08,89.08,89.08,89.08,89.07,89.07,89.07,89.07,89.07,89.07,89.07,89.07,89.07,89.07,89.07,89.07,89.07,89.07,89.07,89.07,89.07,89.07,89.07,89.07,89.07,89.07,89.07,89.07,89.07,89.07,89.07,89.06,89.06,89.06,89.06,89.06,89.05,89.03,89.02,89.02,89.02,89.0,88.97,88.94,88.91,88.88,88.88,88.87,88.87,88.86,88.86,88.85,88.85,88.85,88.84,88.84,88.83,88.83,88.82,88.82,88.82,88.81,88.81,88.8,88.8,88.79,88.79,88.79,88.78,88.78,88.78,88.79,88.8,88.8,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.81,88.8,88.8,88.79,88.78,88.76,88.76,88.76,88.74,88.73,88.71,88.69,88.68,88.65,88.63,88.61,88.58,88.58,88.57,88.55,88.52,88.49,88.47,88.44,88.4,88.37,88.34,88.33,88.32,88.31,88.31,88.3,88.29,88.28,88.27,88.27,88.26,88.25,88.24,88.25,88.25,88.26,88.27,88.27,88.28,88.28,88.29,88.28,88.28,88.27,88.27,88.26,88.26,88.25,88.25,88.25,88.24,88.24,88.23,88.23,88.23,88.23,88.24,88.25,88.25,88.26,88.26,88.27,88.27,88.27,88.27,88.27,88.27,88.27,88.27,88.27,88.27,88.27,88.27,88.27,88.27,88.27,88.27,88.27,88.27,88.27,88.27,88.26,88.26,88.26,88.26,88.25,88.24,88.22,88.22,88.21,88.21,88.21,88.21,88.21,88.2,88.2,88.2,88.21,88.21,88.21,88.21,88.21,88.21,88.21,88.21,88.21,88.21,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.2,88.19,88.18,88.17,88.15,88.15,88.15,88.13,88.11,88.08,88.05,88.01,88.01,88.01,88.0,88.0,87.99,87.99,87.98,87.98,87.98,87.97,87.97,87.96,87.96,87.95,87.95,87.95,87.94,87.94,87.93,87.93,87.92,87.92,87.92,87.91,87.92,87.92,87.93,87.94,87.94,87.94,87.94,87.95,87.95,87.95,87.95,87.95,87.95,87.95,87.95,87.95,87.95,87.95,87.95,87.94,87.94,87.94,87.94,87.94,87.94,87.94,87.94,87.94,87.94,87.94,87.94,87.94,87.94,87.93,87.92,87.91,87.89,87.89,87.89,87.88,87.86,87.85,87.83,87.81,87.79,87.77,87.74,87.71,87.71,87.7,87.68,87.66,87.63,87.6,87.57,87.54,87.5,87.47,87.46,87.46,87.45,87.44,87.43,87.42,87.42,87.41,87.4,87.39,87.38,87.38,87.38,87.39,87.39,87.4,87.41,87.41,87.42,87.42,87.42,87.41,87.41,87.4,87.4,87.39,87.39,87.38,87.38,87.38,87.37,87.36,87.36,87.36,87.37,87.38,87.38,87.39,87.39,87.4,87.4,87.4,87.41,87.41,87.41,87.41,87.41,87.41,87.4,87.4,87.4,87.4,87.4,87.4,87.4,87.4,87.4,87.4,87.4,87.4,87.4,87.4,87.4,87.39,87.38,87.37,87.35,87.35,87.35,87.35,87.34,87.34,87.34,87.34,87.34,87.34,87.34,87.34,87.34,87.34,87.34,87.34,87.34,87.34,87.34,87.34,87.34,87.34,87.34,87.34,87.34,87.34,87.34,87.34,87.34,87.34,87.33,87.33,87.33,87.33,87.33,87.33,87.32,87.31,87.3,87.29,87.29,87.28,87.27,87.24,87.21,87.18,87.15,87.14,87.14,87.14,87.13,87.13,87.12,87.12,87.11,87.11,87.11,87.1,87.1,87.09,87.09,87.08,87.08,87.08,87.07,87.07,87.06,87.06,87.05,87.05,87.05,87.05,87.06,87.06,87.07,87.07,87.08,87.08,87.08,87.08,87.08,87.08,87.08,87.08,87.08,87.08,87.08,87.08,87.08,87.08,87.08,87.08,87.08,87.08,87.08,87.08,87.08,87.08,87.08,87.08,87.08,87.08,87.07,87.07,87.06,87.06,87.04,87.03,87.03,87.03,87.01,87.0,86.98,86.96,86.94,86.92,86.9,86.88,86.85,86.84,86.84,86.81,86.79,86.76,86.73,86.7,86.67,86.64,86.61,86.6,86.59,86.58,86.57,86.57,86.56,86.55,86.54,86.53,86.53,86.52,86.51,86.52,86.52,86.53,86.54,86.54,86.55,86.55,86.56,86.55,86.55,86.54,86.54,86.53,86.53,86.52,86.52,86.51,86.51,86.5,86.5,86.5,86.5,86.5,86.51,86.52,86.52,86.53,86.53,86.54,86.54,86.54,86.54,86.54,86.54,86.54,86.54,86.54,86.54,86.54,86.54,86.54,86.54,86.54,86.53,86.53,86.53,86.53,86.53,86.53,86.53,86.53,86.53,86.53,86.53,86.53,86.53,86.53,86.53,86.53,86.53,86.53,86.52,86.51,86.5,86.48,86.48,86.48,86.47,86.45,86.44,86.42,86.4,86.38,86.35,86.33,86.3,86.3,86.29,86.27,86.24,86.22,86.19,86.16,86.13,86.09,86.06,86.05,86.04,86.01,85.98,85.95,85.92,85.88,85.84,85.81,85.77,85.73,85.69,85.65,85.6,85.56,85.55,85.53,85.52,85.5,85.49,85.47,85.46,85.45,85.43,85.42,85.4,85.39,85.38,85.36,85.35,85.33,85.32,85.3,85.29,85.28,85.26,85.25,85.23,85.22,85.2,85.19,85.18,85.16,85.15,85.13,85.12,85.1,85.09,85.08,85.06,85.05,85.03,85.02,85.0,84.99,84.98,84.96,84.95,84.93,84.92,84.91,84.89,84.88,84.86,84.85,84.86,84.87,84.89,84.9,84.91,84.92,84.93,84.94,84.93,84.92,84.92,84.91,84.9,84.89,84.88,84.88,84.87,84.86,84.85,84.84,84.84,84.83,84.82,84.81,84.81,84.8,84.79,84.78,84.77,84.77,84.76,84.75,84.74,84.73,84.73,84.72,84.71,84.7,84.69,84.69,84.68,84.67,84.66,84.66,84.65,84.64,84.63,84.62,84.62,84.61,84.6,84.59,84.58,84.58,84.57,84.56,84.55,84.55,84.54,84.53,84.52,84.51,84.5,84.5,84.49,84.48,84.47,84.47,84.46,84.45,84.44,84.43,84.43,84.42,84.41,84.4,84.39,84.36,84.33,84.3,84.27,84.23,84.2,84.16,84.12,84.08,84.04,84.0,83.95,83.91,83.9,83.88,83.87,83.85,83.84,83.83,83.81,83.8,83.78,83.77,83.75,83.74,83.73,83.71,83.7,83.68,83.67,83.66,83.64,83.63,83.61,83.6,83.58,83.57,83.56,83.54,83.53,83.51,83.5,83.48,83.47,83.45,83.44,83.43,83.41,83.4,83.38,83.37,83.36,83.34,83.33,83.31,83.3,83.28,83.27,83.26,83.24,83.23,83.21,83.2,83.17,83.14,83.1,83.07,83.04,83.0,82.97,82.94,82.9,82.86,82.83,82.79,82.75,82.71,82.67,82.64,82.59,82.55,82.51,82.47,82.43,82.38,82.34,82.29,82.27,82.25,82.22,82.2,82.17,82.15,82.13,82.1,82.08,82.05,82.03,82.01,81.98,81.96,81.93,81.91,81.89,81.86,81.84,81.81,81.79,81.77,81.74,81.72,81.69,81.67,81.65,81.62,81.6,81.57,81.55,81.53,81.5,81.48,81.45,81.43,81.41,81.38,81.36,81.33,81.31,81.29,81.26,81.24,81.22,81.19,81.17,81.14,81.12,81.09,81.07,81.05,81.02,81.0,80.97,80.95,80.93,80.9,80.88,80.86,80.83,80.81,80.78,80.76,80.73,80.71,80.69,80.66,80.64,80.61,80.59,80.57,80.54,80.52,80.5,80.47,80.45,80.42,80.4,80.38,80.35,80.33,80.3,80.32,80.33,80.35,80.36,80.39,80.41,80.43,80.45,80.47,80.49,80.51,80.52,80.55,80.56,80.58,80.59,80.61,80.62,80.62,80.63,80.63,80.63,80.63,80.63,80.63,80.63,80.63,80.63,80.63,80.63,80.63,80.62,80.62,80.62,80.62,80.62,80.62,80.62,80.62,80.62,80.62,80.62],"envRpm":[0,375,750,1125,1500,1875,2250,2625,3000,3375,3750,4125,4500,4875,5250,5625,6000,6375,6750,7125,7500,7875,8250,8625,9000,9375,9750,10125,10500,10875,11250,11625,12000,12375,12750,13125,13500,13875,14250,14625,15000],"envT":[300.0,300.0,300.0,300.0,300.0,300.0,300.0,300.0,300.0,300.0,300.0,298.0,289.6,274.4,260.6,244.4,230.8,216.1,202.8,190.6,179.9,170.3,161.7,153.8,146.9,140.5,134.6,129.1,124.2,119.7,115.4,111.3,107.6,104.2,101.0,97.9,94.9,92.3,89.9,87.5,85.2],"mot":[[319,76.6],[956,76.8],[1275,6.9],[1275,6.9],[1275,6.9],[1275,6.9],[255,62.6],[765,62.7],[1275,62.9],[1275,6.9],[1853,70.7],[2432,71.2],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[255,62.6],[765,62.7],[1275,62.9],[1275,6.9],[1653,48.6],[2031,48.9],[2409,49.2],[2787,49.5],[2976,8.2],[3135,43.4],[3454,43.8],[3773,44.2],[4092,44.7],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[2976,8.2],[2976,8.2],[2976,8.2],[2976,8.2],[2976,8.2],[2976,8.2],[2976,8.2],[638,76.7],[1275,76.9],[1275,6.9],[1275,6.9],[1275,6.9],[1275,6.9],[510,62.7],[1020,62.8],[1275,6.9],[1564,70.5],[2142,70.9],[2721,71.5],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[510,62.7],[1020,62.8],[1275,6.9],[1464,48.5],[1842,48.7],[2220,49.0],[2598,49.3],[2976,49.7],[2976,8.2],[3294,43.6],[3613,44.0],[3932,44.5],[4251,45.0],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[2976,8.2],[2976,8.2],[2976,8.2],[2976,8.2],[2976,8.2],[2976,8.2],[319,76.6],[956,76.8],[1275,6.9],[1275,6.9],[1275,6.9],[1275,6.9],[255,62.6],[765,62.7],[1275,62.9],[1275,6.9],[1853,70.7],[2432,71.2],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[255,62.6],[765,62.7],[1275,62.9],[1275,6.9],[1653,48.6],[2031,48.9],[2409,49.2],[2787,49.5],[2976,8.2],[3135,43.4],[3454,43.8],[3773,44.2],[4092,44.7],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[2976,8.2],[2976,8.2],[2976,8.2],[2976,8.2],[2976,8.2],[2976,8.2],[2976,8.2],[638,76.7],[1275,76.9],[1275,6.9],[1275,6.9],[1275,6.9],[1275,6.9],[510,62.7],[1020,62.8],[1275,6.9],[1564,70.5],[2142,70.9],[2721,71.5],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[2721,8.0],[510,62.7],[1020,62.8],[1275,6.9],[1464,48.5],[1842,48.7],[2220,49.0],[2598,49.3],[2976,49.7],[2976,8.2],[3294,43.6],[3613,44.0],[3932,44.5],[4251,45.0],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[2976,8.2],[2976,8.2],[2976,8.2],[2976,8.2],[2976,8.2],[2976,8.2],[510,62.7],[1020,62.8],[1275,6.9],[1464,48.5],[1842,48.7],[2220,49.0],[2598,49.3],[2976,49.7],[2976,8.2],[3294,43.6],[3613,44.0],[3932,44.5],[4251,45.0],[4251,9.9],[4513,39.1],[4774,39.6],[5036,40.0],[5297,40.5],[5559,41.1],[5821,41.6],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4251,9.9],[4513,39.1],[4774,39.6],[5036,40.0],[5297,40.5],[5559,41.1],[5821,41.6],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[5951,13.2],[6022,28.9],[6164,29.2],[6306,29.5],[6447,29.9],[6589,30.2],[6731,30.6],[6872,30.9],[7014,31.3],[7156,31.7],[7297,32.0],[7439,32.4],[7581,32.8],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5],[7652,17.5]],"reg":[[1063,-37.5],[567,-52.3],[2487,-41.0],[2019,-41.4],[1552,-41.7],[1084,-41.9],[567,-52.3],[4092,-23.8],[3773,-24.3],[3454,-24.7],[3135,-25.0],[2721,-18.9],[2186,-48.2],[1652,-48.5],[1117,-48.8],[567,-52.3],[850,-37.6],[283,-52.3],[2253,-41.2],[1785,-41.6],[1318,-41.8],[850,-42.0],[283,-52.3],[3932,-24.0],[3613,-24.5],[3294,-24.8],[2976,-25.2],[2848,-18.7],[2453,-48.0],[1919,-48.4],[1385,-48.7],[850,-48.9],[283,-52.3],[1063,-37.5],[567,-52.3],[2487,-41.0],[2019,-41.4],[1552,-41.7],[1084,-41.9],[567,-52.3],[4092,-23.8],[3773,-24.3],[3454,-24.7],[3135,-25.0],[2721,-18.9],[2186,-48.2],[1652,-48.5],[1117,-48.8],[567,-52.3],[850,-37.6],[283,-52.3],[2253,-41.2],[1785,-41.6],[1318,-41.8],[850,-42.0],[283,-52.3],[3932,-24.0],[3613,-24.5],[3294,-24.8],[2976,-25.2],[2848,-18.7],[2453,-48.0],[1919,-48.4],[1385,-48.7],[850,-48.9],[283,-52.3],[5739,-32.0],[5314,-32.8],[4889,-33.5],[4463,-34.2],[7227,-28.6],[6801,-29.6],[6164,-53.0],[5526,-54.3],[4889,-55.5],[4251,-56.5],[3401,-79.6],[2551,-80.5],[1700,-81.1],[850,-81.5]]};
+        /**
+     * Team T35 vehicle constants (BYD Seal U DM-i Boost FWD, 2024) — from the Unit 1–3 workbooks.
+     * NOTE: overall gear ratio G = 11.5 is used everywhere (the Unit-1 sheet's G cell held the tyre radius by mistake).
+     */
+    const VEH = { m: 2090, Cd: 0.34, A: 2.65, mu: 0.01, rho: 1.2, g: 9.81, r: 0.3588, G: 11.5, eT: 0.97, Tpk: 300, Ppk: 145000, nMax: 15000 };
+    const Fpk = VEH.Tpk * VEH.G * VEH.eT / VEH.r;                 // 9,327 N peak tractive force
+    const Pw_av = VEH.Ppk * VEH.eT / 1000;                         // 140.65 kW wheel power ceiling
+    const vMaxKmh = VEH.nMax / VEH.G * 2 * Math.PI * VEH.r / 60 * 3.6; // 176.4 km/h at 15,000 rpm
+    const vBaseKmh = (145000 / 300) * 60 / (2 * Math.PI) / VEH.G * 2 * Math.PI * VEH.r / 60 * 3.6; // 54.3 km/h
+    const th8 = Math.atan(0.08);
+    const speedGrid = []; for (let s = 0; s <= 176; s += 2) speedGrid.push(s); speedGrid.push(+vMaxKmh.toFixed(1));
+    const fAero = s => 0.5 * VEH.rho * VEH.Cd * VEH.A * Math.pow(s / 3.6, 2);
+    const fFlat = s => fAero(s) + VEH.mu * VEH.m * VEH.g;
+    const fGrade = s => fAero(s) + VEH.mu * VEH.m * VEH.g * Math.cos(th8) + VEH.m * VEH.g * Math.sin(th8);
+    const fAvail = s => Math.min(Fpk, Pw_av * 1000 / Math.max(s / 3.6, 0.01));
+    const r1 = x => +x.toFixed(1);
+    const tSec = MIDC.v.map((_, i) => i);
+    const C_AMBER = '#f59e0b', C_SLATE = '#64748b', C_ROSE = '#e11d48', C_VIOLET = '#7c3aed', C_EMER = '#059669', C_BLUE = '#0284c7';
+
+    const SUBSYSTEMS = [
+      {
+        id: 'overview',
+        shortName: '01. Overview',
+        hudTitle: '01. FULL VEHICLE ARCHITECTURE',
+        unitBadge: 'ARCHITECTURE // FULL VEHICLE',
+        slideTitle: 'BYD Seal U DM-i — Plug-In Hybrid Architecture',
+        takeaway: 'Single 1.5 L engine + one 145 kW PMSM traction motor + 18.3 kWh LFP Blade pack (339.2 V, 1P106S): a series-parallel PHEV (FWD) with 80 km WLTP electric range. On the MIDC the car needs only 161 Wh/km at the battery and a peak of 25.7 kW at the wheels, so the 145 kW motor is sized by performance (170 km/h, 0–100 km/h in 8.9 s), not by the drive cycle.',
+        formula: 'P_wheel(v) = [ ½·ρ·Cd·A·v² + μ·m·g·cosθ + m·g·sinθ + m·a ] · v      η_chain = η_T·η_M·η_PC = 0.875',
+        activeKey: null,
+        shellOpacity: 1.0,
+        theme: { hex: '#06b6d4', barBg: 'bg-cyan-500', badgeText: 'text-cyan-400', counterText: 'text-cyan-600', iconBg: 'bg-cyan-600', labelText: 'text-cyan-800', pillBg: 'bg-cyan-50 border-cyan-200 text-cyan-800', btnBg: 'bg-cyan-600 hover:bg-cyan-700', dotBg: 'bg-cyan-600', stroke: '#0891b2' },
+        cameraPos: { x: -3.75, y: 1.95, z: 4.15 },
+        cameraTarget: { x: 0.0, y: 0.72, z: 0.0 },
+        kpis: [
+          { label: 'Test Mass', value: '2,090 kg', sub: 'Kerb 1,940 + 150 kg load' },
+          { label: 'System Power', value: '160 kW', sub: 'Published combined output' },
+          { label: 'Pack Energy', value: '18.3 kWh', sub: '1P106S LFP Blade' },
+          { label: 'Electric Range', value: '80 km', sub: 'WLTP · MIDC model 102 km' }
+        ],
+        specs: [
+          { param: 'Kerb mass / gross vehicle mass', symbol: 'm_kerb', nominal: '1,940', peak: '2,350', unit: 'kg', ref: 'Published' },
+          { param: 'Drag coefficient × frontal area', symbol: 'C_d · A', nominal: '0.34 × 2.65', peak: '0.901', unit: 'm²', ref: 'A = 0.84·W·H (est.)' },
+          { param: 'Rolling-resistance coefficient', symbol: 'μ', nominal: '0.01', peak: '—', unit: '—', ref: 'Assumed' },
+          { param: 'Traction motor / engine / combined', symbol: 'P_sys', nominal: '145 / 72', peak: '160', unit: 'kW', ref: 'Published' },
+          { param: 'Top speed / 0–100 km/h', symbol: 'v_max / t₁₀₀', nominal: '8.9 s', peak: '170', unit: 'km/h', ref: 'Published' },
+          { param: 'Electric range / consumption (WLTP)', symbol: 'R_EV', nominal: '80 km', peak: '210', unit: 'Wh/km', ref: 'Published' }
+        ],
+        notes: [
+          { title: 'Dual-mode operation (DM-i)', desc: 'EV drive at low and medium speed; series mode (engine → generator → motor) under load; engine lock-up clutch for direct parallel drive at highway speed. The P3 motor drives the front wheels in every mode.' },
+          { title: 'Requirements check (V-model)', desc: 'Re-run with the correct 11.5:1 ratio: top speed (176 km/h vs 170), 0–100 km/h bound (6.35 s vs 8.9 s), 8 % grade start, range, DC charging (18 kW) all PASS. Only energy use is flagged: 161 Wh/km modelled on MIDC vs 210 Wh/km published on WLTP — different cycles.' }
+        ],
+        charts: [
+          {
+            tab: 'Tractive power', title: 'Tractive Power: Available vs Road Load',
+            subtitle: 'Peak wheel power the motor can deliver vs power needed at constant speed (flat road and 8 % grade)',
+            badge: 'WHEEL POWER vs SPEED', xLabel: 'Vehicle speed (km/h)', yLabel: 'Wheel power (kW)', xShort: 'v', xRange: [0, 180],
+            markers: [{ x: +vMaxKmh.toFixed(1), label: '15,000 rpm' }],
+            series: [
+              { name: 'Available at wheels (145 kW motor, 300 N·m)', short: 'avail', x: speedGrid, y: speedGrid.map(s => r1(Math.min(Fpk * s / 3.6, Pw_av * 1000) / 1000)), color: '#0891b2', width: 2.6 },
+              { name: 'Road load, flat', short: 'flat', x: speedGrid, y: speedGrid.map(s => r1(fFlat(s) * s / 3.6 / 1000)), color: C_AMBER },
+              { name: 'Road load, 8 % grade', short: '8% grade', x: speedGrid, y: speedGrid.map(s => r1(fGrade(s) * s / 3.6 / 1000)), color: C_SLATE, dash: '5 4' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'powertrain',
+        shortName: '02. Powertrain',
+        hudTitle: '02. 1.5L ICE & EHS HYBRID CORE',
+        unitBadge: 'PROPULSION // ICE & MIDC LOAD',
+        slideTitle: 'Engine, Hybrid Drive & MIDC Road-Load Model',
+        takeaway: 'The 1,498 cc four-cylinder Atkinson engine (72 kW, 60 L tank) is the range source; the electric path is modelled over the 1,180 s Modified Indian Driving Cycle (4 urban cycles ≤ 50 km/h + extra-urban to 90 km/h, 10.67 km). Result: 1,584 Wh traction energy at the wheels, 434 Wh available for braking, 161.0 Wh/km at the battery with 50 % regeneration and 300 W auxiliaries → 102 km predicted.',
+        formula: 'F = m·a + ½·ρ·Cd·A·v² + μ·m·g      P_batt = P_wheel/η (P>0) ;  R·η·P_wheel (P<0) ;  + P_aux',
+        activeKey: 'powertrain',
+        shellOpacity: 0.16,
+        theme: { hex: '#f59e0b', barBg: 'bg-amber-500', badgeText: 'text-amber-400', counterText: 'text-amber-600', iconBg: 'bg-amber-600', labelText: 'text-amber-800', pillBg: 'bg-amber-50 border-amber-200 text-amber-800', btnBg: 'bg-amber-600 hover:bg-amber-700', dotBg: 'bg-amber-600', stroke: '#d97706' },
+        cameraPos: { x: -2.85, y: 1.55, z: 1.65 },
+        cameraTarget: { x: -1.62, y: 0.85, z: -0.22 },
+        kpis: [
+          { label: 'Engine', value: '1,498 cc', sub: '4-cyl NA · 72 kW' },
+          { label: 'MIDC Cycle', value: '10.67 km', sub: '1,180 s · avg 32.5 km/h' },
+          { label: 'Wheel Energy', value: '1,584 Wh', sub: '148.5 Wh/km traction' },
+          { label: 'Battery Use', value: '161 Wh/km', sub: 'Range 102 km (16.47 kWh)' }
+        ],
+        specs: [
+          { param: 'Engine displacement / peak power', symbol: 'V_d / P_ice', nominal: '1,498 cc', peak: '72', unit: 'kW', ref: 'Published' },
+          { param: 'Fuel tank / WLTP fuel use', symbol: 'V_tank', nominal: '60 L', peak: '0.9', unit: 'L/100 km', ref: 'Published' },
+          { param: 'MIDC distance / duration', symbol: 'Σd / T', nominal: '10.667 km', peak: '1,180', unit: 's', ref: 'Computed (CMVR 10.647 km)' },
+          { param: 'MIDC mean / peak speed', symbol: 'v̄ / v_max', nominal: '32.5', peak: '90', unit: 'km/h', ref: 'Computed' },
+          { param: 'Wheel power: cycle-mean traction / peak', symbol: 'P_wheel', nominal: '4.83', peak: '25.7', unit: 'kW', ref: 'Computed' },
+          { param: 'Peak braking power at the wheels', symbol: 'P_brake', nominal: '—', peak: '−36.6', unit: 'kW', ref: 'Computed' },
+          { param: 'Traction / braking energy on MIDC', symbol: 'E_pos / E_neg', nominal: '1,584', peak: '434', unit: 'Wh', ref: 'Computed' },
+          { param: 'Steady 80 km/h: tractive force / wheel power', symbol: 'F, P', nominal: '472 N', peak: '10.5', unit: 'kW', ref: 'Computed' }
+        ],
+        notes: [
+          { title: 'MIDC model and assumptions', desc: 'Per-second speed from the MoRTH/CMVR MIDC table (4 × 195 s urban, 400 s extra-urban). Test mass 2,090 kg, Cd·A = 0.901 m², μ = 0.01, η = 0.97·0.94·0.96 = 0.875, 50 % regen, 300 W aux. Cycle distance 10.667 km vs 10.647 km in the regulation.' },
+          { title: 'Reading the result', desc: 'Peak wheel demand is only 25.7 kW (18 % of the 145 kW motor) and urban phases are about 41 % standstill, so regeneration matters. 161 Wh/km (MIDC) is lower than the 210 Wh/km WLTP figure because the cycles differ.' }
+        ],
+        charts: [
+          {
+            tab: 'MIDC speed', title: 'MIDC Speed Profile', subtitle: '4 urban cycles (0–780 s, ≤ 50 km/h) then extra-urban (780–1,180 s, ≤ 90 km/h)',
+            badge: 'MIDC // 1,180 s', xLabel: 'Time (s)', yLabel: 'Speed (km/h)', xShort: 't (s)', xRange: [0, 1180], yRange: [0, 100],
+            markers: [{ x: 780, label: 'extra-urban →' }],
+            series: [{ name: 'Vehicle speed', short: 'v km/h', x: tSec, y: MIDC.v, color: '#d97706', width: 1.8 }]
+          },
+          {
+            tab: 'Power on MIDC', title: 'Wheel and Battery Power on MIDC', subtitle: 'Positive = traction, negative = braking / regeneration (50 % recovered)',
+            badge: 'POWER // 1,180 s', xLabel: 'Time (s)', yLabel: 'Power (kW)', xShort: 't (s)', xRange: [0, 1180], yRange: [-40, 40],
+            series: [
+              { name: 'Wheel power', short: 'wheel kW', x: tSec, y: MIDC.pw, color: '#d97706', width: 1.4 },
+              { name: 'Battery power (incl. 0.3 kW aux)', short: 'batt kW', x: tSec, y: MIDC.pb, color: C_SLATE, width: 1.4 }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'transmission',
+        shortName: '03. Transmission',
+        hudTitle: '03. SINGLE-SPEED REDUCTION GEARBOX',
+        unitBadge: 'DRIVETRAIN // REDUCTION GEARBOX',
+        slideTitle: 'EHS Single-Speed Reduction Gear & Axle Coupling',
+        takeaway: 'A fixed 11.5 : 1 reduction (97 % efficient) multiplies the 300 N·m motor torque to 3,347 N·m (9,327 N) at the wheels. Torque is constant up to 4,615 rpm (≈ 54 km/h), then power is constant. The 15,000 rpm limit gives 176 km/h; the claimed 170 km/h needs 14,453 rpm. Speed ratio x = 170 / 54 ≈ 3.1 is small enough for one fixed gear.',
+        formula: 'T_wheel = T_motor · i₀ · η_T      v = (n_motor / i₀) · 2π · r_w / 60      F = T_wheel / r_w',
+        activeKey: 'transmission',
+        shellOpacity: 0.16,
+        theme: { hex: '#06b6d4', barBg: 'bg-sky-500', badgeText: 'text-sky-400', counterText: 'text-sky-600', iconBg: 'bg-sky-600', labelText: 'text-sky-800', pillBg: 'bg-sky-50 border-sky-200 text-sky-800', btnBg: 'bg-sky-600 hover:bg-sky-700', dotBg: 'bg-sky-600', stroke: '#0284c7' },
+        cameraPos: { x: -2.35, y: 0.68, z: 1.85 },
+        cameraTarget: { x: -1.42, y: 0.48, z: 0.0 },
+        kpis: [
+          { label: 'Final Drive Ratio', value: '11.5 : 1', sub: 'Single-speed reduction' },
+          { label: 'Gear Efficiency', value: '97 %', sub: 'Helical mesh (assumed)' },
+          { label: 'Wheel Radius', value: '0.359 m', sub: '235/50 R19, unloaded' },
+          { label: 'Peak Wheel Torque', value: '3,347 N·m', sub: '9,327 N tractive force' }
+        ],
+        specs: [
+          { param: 'Overall reduction ratio (motor : wheel)', symbol: 'i₀', nominal: '11.5', peak: '—', unit: ': 1', ref: 'Proxy (Atto 3 / EHS)' },
+          { param: 'Gear efficiency', symbol: 'η_T', nominal: '0.97', peak: '—', unit: '—', ref: 'Assumed' },
+          { param: 'Tyre rolling radius', symbol: 'r_w', nominal: '0.3588', peak: '—', unit: 'm', ref: 'Derived (235/50 R19)' },
+          { param: 'Wheel torque / tractive force at peak', symbol: 'T_wheel', nominal: '—', peak: '3,347', unit: 'N·m', ref: 'Derived: 300 × 11.5 × 0.97' },
+          { param: 'Motor speed: base / maximum', symbol: 'n', nominal: '4,615', peak: '15,000', unit: 'rpm', ref: 'Derived / published' },
+          { param: 'Vehicle speed at base / at max rpm', symbol: 'v', nominal: '54.3', peak: '176.4', unit: 'km/h', ref: 'Derived' }
+        ],
+        notes: [
+          { title: 'Single-speed e-drive path', desc: 'The motor is permanently geared to the front differential, so there is no shift shock. A wet clutch locks the engine to the final drive at highway speed to avoid double energy conversion.' },
+          { title: 'Launch, grade and top speed', desc: 'Starting on an 8 % grade (a = 0.2 m/s²) needs 810 N·m at the wheels, i.e. 72.6 N·m at the motor (24 % of peak). Theoretical gradeability at peak torque is about 50 %. Top speed is rpm-limited, not power-limited: 170 km/h needs only 66.6 kW at the wheels.' }
+        ],
+        charts: [
+          {
+            tab: 'Tractive force', title: 'Wheel Tractive Force vs Vehicle Speed',
+            subtitle: 'Available force (constant-torque then constant-power) against flat-road and 8 % grade resistance',
+            badge: 'F_wheel vs v', xLabel: 'Vehicle speed (km/h)', yLabel: 'Tractive force (N)', xShort: 'v', xRange: [0, 180],
+            markers: [{ x: +vBaseKmh.toFixed(1), label: 'base 54' }, { x: +vMaxKmh.toFixed(1), label: '15,000 rpm' }],
+            series: [
+              { name: 'Available (peak motor)', short: 'avail N', x: speedGrid, y: speedGrid.map(s => Math.round(fAvail(s))), color: '#0284c7', width: 2.6 },
+              { name: 'Resistance, 8 % grade', short: '8% N', x: speedGrid, y: speedGrid.map(s => Math.round(fGrade(s))), color: C_SLATE, dash: '5 4' },
+              { name: 'Resistance, flat road', short: 'flat N', x: speedGrid, y: speedGrid.map(s => Math.round(fFlat(s))), color: C_AMBER }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'battery',
+        shortName: '04. Blade Battery',
+        hudTitle: '04. LFP BLADE BATTERY PACK [106S × 1P]',
+        unitBadge: 'ENERGY STORAGE // LFP BLADE PACK',
+        slideTitle: 'Underfloor LFP Blade Pack, BMS & Charging',
+        takeaway: '106 LFP blade cells (3.2 V, 54 Ah) in series, 1 in parallel, rebuild 18.32 kWh at 339.2 V vs 18.3 kWh published. MIDC demand peaks at 87 A (1.6 C), well inside the cell rating. The full 145 kW would need 474 A (8.8 C), above the 3 C / 162 A (≈ 55 kW) continuous limit, so full motor power implies the engine-generator supplies the balance.',
+        formula: 'N_s = V_pack / V_cell = 106      N_p = E / (N_s·V_cell·Ah) = 1      I = P / (η_M·η_PC·V_pack)',
+        activeKey: 'battery',
+        shellOpacity: 0.12,
+        theme: { hex: '#10b981', barBg: 'bg-emerald-500', badgeText: 'text-emerald-400', counterText: 'text-emerald-600', iconBg: 'bg-emerald-600', labelText: 'text-emerald-800', pillBg: 'bg-emerald-50 border-emerald-200 text-emerald-800', btnBg: 'bg-emerald-600 hover:bg-emerald-700', dotBg: 'bg-emerald-600', stroke: '#059669' },
+        cameraPos: { x: -1.65, y: 2.55, z: 2.45 },
+        cameraTarget: { x: 0.05, y: 0.42, z: 0.0 },
+        kpis: [
+          { label: 'Pack Topology', value: '106S × 1P', sub: 'Prismatic LFP Blade cells' },
+          { label: 'Nominal Voltage', value: '339.2 V', sub: 'Window 265 – 386.9 V' },
+          { label: 'Pack Energy', value: '18.3 kWh', sub: 'Usable ≈ 16.5 kWh (90 % DoD)' },
+          { label: 'Peak-Power C-Rate', value: '8.77 C', sub: '474 A at 145 kW vs 3 C limit' }
+        ],
+        specs: [
+          { param: 'Cell voltage: nominal / cut-off window', symbol: 'V_cell', nominal: '3.2', peak: '2.5 – 3.65', unit: 'V', ref: 'Published / proxy' },
+          { param: 'Series × parallel cells', symbol: 'N_s × N_p', nominal: '106 × 1', peak: '—', unit: 'cells', ref: 'Derived' },
+          { param: 'Pack voltage: nominal / min–max', symbol: 'V_pack', nominal: '339.2', peak: '265 – 386.9', unit: 'V', ref: 'Derived' },
+          { param: 'Pack energy: published / rebuilt', symbol: 'E', nominal: '18.3', peak: '18.32', unit: 'kWh', ref: 'Published / derived' },
+          { param: 'Continuous discharge limit (3 C)', symbol: 'I_max', nominal: '162 A', peak: '54.9', unit: 'kW', ref: 'Cell datasheet' },
+          { param: 'Pack current: MIDC peak / at 145 kW', symbol: 'I_pack', nominal: '87.3', peak: '473.7', unit: 'A', ref: 'Computed' },
+          { param: 'Charging: AC onboard / DC fast', symbol: 'P_chg', nominal: '11', peak: '18', unit: 'kW', ref: 'Published' },
+          { param: 'Pack resistance (0.65 mΩ per cell)', symbol: 'R_pack', nominal: '68.9', peak: '—', unit: 'mΩ', ref: 'Proxy datasheet' }
+        ],
+        notes: [
+          { title: 'Pack rebuilt from one cell', desc: 'N_s = 339.2 / 3.2 = 106 and N_p = 18.3 / (106 × 3.2 × 0.054) = 1 give 1P106S and 18.317 kWh (0.09 % from published). Cells weigh 113 kg of the 150 kg pack (122 Wh/kg at pack level vs 161 Wh/kg per cell).' },
+          { title: 'BMS and DC charging', desc: '106 cell-voltage channels on six 18-channel monitor ICs, 16 temperature sensors, passive balancing. DC charging at 18 kW is 53 A (≈ 1 C), 30 → 80 % in 35 min.' },
+          { title: 'Heat is small', desc: 'With the datasheet resistance (68.9 mΩ) I²R heat is 16.9 Wh on one MIDC (about 1 % of battery energy) and 194 W during DC charging, 3.4 K rise with no cooling over 35 min. The 2.3 Ω from the 18650 NMC pulse fit is for a different cell and is not used.' }
+        ],
+        charts: [
+          {
+            tab: 'MIDC pack power', title: 'Battery Power on the MIDC',
+            subtitle: 'Peak discharge stays well below the cell continuous limit; negative values are regeneration',
+            badge: 'P_batt // 1,180 s', xLabel: 'Time (s)', yLabel: 'Battery power (kW)', xShort: 't (s)', xRange: [0, 1180], yRange: [-20, 60],
+            hlines: [{ y: 54.9, label: '3 C continuous limit 54.9 kW' }],
+            series: [{ name: 'Battery power', short: 'kW', x: tSec, y: MIDC.pb, color: '#059669', width: 1.6 }]
+          },
+          {
+            tab: 'State of charge', title: 'SoC by Coulomb Counting over One MIDC',
+            subtitle: '90 % → 80.6 % in 10.67 km, i.e. 9.4 % of capacity per cycle (≈ 85 km between 90 % and 15 % SoC)',
+            badge: 'SoC // 1,180 s', xLabel: 'Time (s)', yLabel: 'State of charge (%)', xShort: 't (s)', xRange: [0, 1180], yRange: [78, 92],
+            series: [{ name: 'SoC (339.2 V, 54 Ah)', short: 'SoC %', x: tSec, y: MIDC.soc, color: '#059669', width: 2.2 }]
+          }
+        ]
+      },
+      {
+        id: 'inverter',
+        shortName: '05. Inverter & Motor',
+        hudTitle: '05. TRACTION INVERTER & PMSM DRIVE',
+        unitBadge: 'TRACTION DRIVE // INVERTER & PMSM',
+        slideTitle: '3-Phase PWM Traction Inverter & PMSM Control',
+        takeaway: 'A 2-level Si-IGBT inverter at 10 kHz on a 400 V-class bus drives the IPM PMSM (4 pole pairs). SVPWM gives 15.5 % more linear output than SPWM (239.9 V vs 207.7 V line rms). The d-q model reproduces 300 N·m / 145 kW; every MIDC operating point lies inside the envelope (peak 76.9 N·m, 7,652 rpm). Inverter loss is 3.57 kW at peak power (97.7 %) and adds 86 Wh over the MIDC → 161.6 Wh/km.',
+        formula: 'T_e = 1.5·p·[ ψ_f·i_q + (L_d − L_q)·i_d·i_q ]      V_LL,rms,max = V_dc / √2 (SVPWM)      V_phase,max = V_dc / √3',
+        activeKey: 'inverter',
+        shellOpacity: 0.16,
+        theme: { hex: '#8b5cf6', barBg: 'bg-violet-500', badgeText: 'text-violet-400', counterText: 'text-violet-600', iconBg: 'bg-violet-600', labelText: 'text-violet-800', pillBg: 'bg-violet-50 border-violet-200 text-violet-800', btnBg: 'bg-violet-600 hover:bg-violet-700', dotBg: 'bg-violet-600', stroke: '#7c3aed' },
+        cameraPos: { x: -2.25, y: 1.55, z: -1.75 },
+        cameraTarget: { x: -1.35, y: 0.82, z: 0.28 },
+        kpis: [
+          { label: 'DC-Link Bus', value: '339.2 V', sub: '400 V class · 265–387 V' },
+          { label: 'PWM Switching', value: '10 kHz', sub: '2-level VSI, SVPWM' },
+          { label: 'Peak Motor Torque', value: '300 N·m', sub: 'Up to 4,615 rpm · 145 kW' },
+          { label: 'Inverter Efficiency', value: '97.7 %', sub: '3.57 kW loss at peak power' }
+        ],
+        specs: [
+          { param: 'DC-link voltage: nominal / maximum', symbol: 'V_dc', nominal: '339.2', peak: '386.9', unit: 'V', ref: 'Derived' },
+          { param: 'Power devices / switching frequency', symbol: 'f_sw', nominal: 'Si IGBT', peak: '10 kHz', unit: '—', ref: 'Modelled (Infineon module)' },
+          { param: 'Motor power / torque (PMSM)', symbol: 'P, T', nominal: '300 N·m', peak: '145', unit: 'kW', ref: 'Published' },
+          { param: 'Motor speed: base (spec) / maximum', symbol: 'n', nominal: '4,615', peak: '15,000', unit: 'rpm', ref: 'Derived / published' },
+          { param: 'Peak phase current: at 339 V / at 265 V', symbol: 'Î', nominal: '751', peak: '791', unit: 'A', ref: 'Computed' },
+          { param: 'Inverter loss: 80 km/h / peak power', symbol: 'P_loss', nominal: '280', peak: '3,568', unit: 'W', ref: 'Computed' },
+          { param: 'PMSM flux linkage / L_d, L_q', symbol: 'ψ_f, L', nominal: '49.6 mWb', peak: '0.111 / 0.171', unit: 'mH', ref: 'Scaled (ORNL IPM)' },
+          { param: 'MIDC motor operating peak: torque / speed', symbol: 'T, n', nominal: '76.9 N·m', peak: '7,652', unit: 'rpm', ref: 'Computed' }
+        ],
+        notes: [
+          { title: 'SPWM vs SVPWM', desc: 'Both are identical in the linear range up to m = 1; SVPWM stays linear to m = 1.155, giving 0.707·V_dc instead of 0.612·V_dc (+15.5 %). At m = 1.1 the line-voltage THD is 49 % (SVPWM) vs 57 % (SPWM).' },
+          { title: 'Losses and MIDC impact', desc: 'At peak power the loss splits into 1,676 W switching, 1,017 W threshold conduction and 875 W resistive. At 80 km/h it is only 280 W (97.6 %). Over the MIDC the inverter dissipates 86.5 Wh, raising consumption by 0.4 % to 161.6 Wh/km (range 101.9 km).' },
+          { title: 'd-q control and envelope', desc: 'MTPA below base speed (current angle about 30°, negative i_d adds reluctance torque), then flux weakening. The model gives 299.98 N·m and 145.0 kW, with base speed 4,500 rpm vs 4,615 rpm from the specs.' }
+        ],
+        charts: [
+          {
+            tab: 'Torque–speed', title: 'PMSM Torque–Speed Envelope with MIDC Operating Points',
+            subtitle: 'Constant-torque (MTPA) then constant-power (flux weakening); each dot is one MIDC second',
+            badge: 'T vs n', xLabel: 'Motor speed (rpm)', yLabel: 'Torque (N·m)', xShort: 'n', hover: false, note: 'Every MIDC point lies inside the model envelope (peak 76.9 N·m at 7,652 rpm max)',
+            xRange: [0, 15000], yRange: [-120, 320],
+            series: [
+              { name: 'Spec envelope (300 N·m, 145 kW)', x: [0, 4615, ...[5000, 6000, 7000, 8000, 9000, 10000, 11000, 12000, 13000, 14000, 15000]], y: [300, 300, ...[5000, 6000, 7000, 8000, 9000, 10000, 11000, 12000, 13000, 14000, 15000].map(n => r1(145000 / (n * 2 * Math.PI / 60)))], color: C_VIOLET, width: 2.6 },
+              { name: 'd-q model envelope', x: MIDC.envRpm, y: MIDC.envT, color: C_AMBER, dash: '5 4', width: 2 },
+              { name: 'MIDC motoring', kind: 'scatter', x: MIDC.mot.map(p => p[0]), y: MIDC.mot.map(p => p[1]), color: '#0891b2' },
+              { name: 'MIDC regeneration', kind: 'scatter', x: MIDC.reg.map(p => p[0]), y: MIDC.reg.map(p => p[1]), color: C_ROSE }
+            ]
+          },
+          {
+            tab: 'SPWM vs SVPWM', title: 'Fundamental Line Voltage vs Modulation Index',
+            subtitle: 'V_dc = 339.2 V; waveform results (markers) against the linear-region theory',
+            badge: 'V_LL,rms vs m', xLabel: 'Modulation index m', yLabel: 'Line voltage, rms (V)', xShort: 'm', xRange: [0, 1.4], yRange: [0, 280],
+            hlines: [{ y: 264.6, label: 'six-step limit 0.78·V_dc' }],
+            series: [
+              { name: 'Linear theory (0.612·m·V_dc)', short: 'theory', x: [0, 0.5, 1, 1.155], y: [0, 103.9, 207.7, 239.9], color: C_SLATE, dash: '4 4', width: 1.6 },
+              { name: 'SPWM (waveform)', short: 'SPWM', kind: 'linepts', x: [0.9, 1.0, 1.1, 1.3], y: [187.5, 207.3, 220.1, 235.5], color: C_AMBER },
+              { name: 'SVPWM (waveform)', short: 'SVPWM', kind: 'linepts', x: [0.9, 1.0, 1.1, 1.3], y: [186.9, 207.8, 228.8, 252.0], color: C_VIOLET }
+            ]
+          }
+        ]
+      }
+    ];
+
+    // 3D Hotspot definitions mapped to world anchors
+    const HOTSPOTS = [
+      { subsystemIndex: 1, num: '01', label: 'ICE / HYBRID', color: '#f59e0b', pos: new THREE.Vector3(-1.72, 1.05, -0.25) },
+      { subsystemIndex: 2, num: '02', label: 'GEARBOX', color: '#06b6d4', pos: new THREE.Vector3(-1.42, 0.52, 0.35) },
+      { subsystemIndex: 3, num: '03', label: 'BLADE PACK', color: '#10b981', pos: new THREE.Vector3(0.05, 0.52, 0.55) },
+      { subsystemIndex: 4, num: '04', label: 'INV + PMSM', color: '#8b5cf6', pos: new THREE.Vector3(-1.35, 1.05, 0.32) },
+    ];
+
+    let currentIndex = 0;
+    let manualXray = false;
+
+    // Three.js Globals
+    let scene, camera, renderer, controls;
+    let vehicleGroup;
+    let targetCamPos = new THREE.Vector3(-3.75, 1.95, 4.15);
+    let targetLookAt = new THREE.Vector3(0, 0.72, 0);
+    let isCameraLerping = true;
+    let autoOrbitOverview = true;
+    let currentShellOpacity = 1.0;
+    let targetShellOpacity = 1.0;
+
+    // GLB Model Materials & Animated Mechanical Parts References
+    const MODEL_URL = './2024_byd_seal_u_dm-i.glb';
+    const glbMaterials = [];
+    const animatedGears = [];
+    const subsystemMaterials = {
+      powertrain: [],
+      transmission: [],
+      battery: [],
+      inverter: []
+    };
+
+    // DOM Element References
+    const garageViewportEl = document.getElementById('garage-viewport');
+    const threeContainerEl = document.getElementById('three-container');
+    const modelLoaderBadgeEl = document.getElementById('model-loader-badge');
+    const hotspotsLayerEl = document.getElementById('hotspots-layer');
+    const navTabsEl = document.getElementById('nav-tabs');
+    const slideDotsEl = document.getElementById('slide-dots');
+    const hudAccentDotEl = document.getElementById('hud-accent-dot');
+    const hudTargetNameEl = document.getElementById('hud-target-name');
+    const hudCamCoordsEl = document.getElementById('hud-cam-coords');
+    const hudUnitTagEl = document.getElementById('hud-unit-tag');
+    const btnXrayToggleEl = document.getElementById('btn-xray-toggle');
+    const xrayIndicatorEl = document.getElementById('xray-indicator');
+    const floatingTopBtnEl = document.getElementById('floating-top-btn');
+
+    const slideContainerEl = document.getElementById('slide-container');
+    const slideTopBarEl = document.getElementById('slide-top-bar');
+    const slideUnitBadgeEl = document.getElementById('slide-unit-badge');
+    const slideTitleEl = document.getElementById('slide-title');
+    const slideTakeawayEl = document.getElementById('slide-takeaway');
+    const slideCounterEl = document.getElementById('slide-counter');
+    const takeawayIconEl = document.getElementById('takeaway-icon');
+    const takeawayLabelEl = document.getElementById('takeaway-label');
+    const kpiStripEl = document.getElementById('kpi-strip');
+    const specTableBodyEl = document.getElementById('spec-table-body');
+    const notesContainerEl = document.getElementById('notes-container');
+    const formulaLabelEl = document.getElementById('formula-label');
+    const slideFormulaEl = document.getElementById('slide-formula');
+    const chartSlotTitleEl = document.getElementById('chart-slot-title');
+    const chartSlotSubtitleEl = document.getElementById('chart-slot-subtitle');
+    const chartPillBadgeEl = document.getElementById('chart-pill-badge');
+    const prevSlideLabelEl = document.getElementById('prev-slide-label');
+    const nextSlideLabelEl = document.getElementById('next-slide-label');
+    const btnNextSlideEl = document.getElementById('btn-next-slide');
+
+    /**
+     * Smoothly scroll page back to top so the 3D Showroom Stage is in full view
+     */
+    function scrollToTop3D() {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /**
+     * Toggle Exterior Cutaway X-Ray Mode Manually
+     */
+    function toggleXray() {
+      manualXray = !manualXray;
+      updateXrayButtonUI();
+      applyShellAndInternalsState();
+    }
+
+    function updateXrayButtonUI() {
+      const isCutaway = manualXray || currentIndex !== 0;
+      if (isCutaway) {
+        btnXrayToggleEl.classList.add('border-cyan-400/70', 'bg-cyan-950/60', 'text-cyan-200');
+        xrayIndicatorEl.className = 'h-2 w-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]';
+      } else {
+        btnXrayToggleEl.classList.remove('border-cyan-400/70', 'bg-cyan-950/60', 'text-cyan-200');
+        xrayIndicatorEl.className = 'h-2 w-2 rounded-full bg-slate-500';
+      }
+    }
+
+    function applyShellAndInternalsState() {
+      const data = SUBSYSTEMS[currentIndex];
+      targetShellOpacity = (currentIndex === 0 && manualXray) ? 0.16 : data.shellOpacity;
+
+      const showInternals = currentIndex !== 0 || manualXray;
+      Object.keys(subsystemMaterials).forEach((key) => {
+        const mats = subsystemMaterials[key];
+        const isSelected = data.activeKey === null || data.activeKey === key;
+        mats.forEach((mat) => {
+          const baseEm = mat.userData.baseEmissive || 0.35;
+          mat.emissiveIntensity = data.activeKey === null ? baseEm : isSelected ? baseEm * 1.85 : baseEm * 0.25;
+          mat.opacity = !showInternals ? 0.0 : (data.activeKey === null ? 0.96 : isSelected ? 1.0 : 0.22);
+        });
+      });
+    }
+
+    /**
+     * Toggle floating "↑ 3D VIEW" button visibility based on vertical scroll position
+     */
+    function handlePageScroll() {
+      const triggerY = garageViewportEl ? garageViewportEl.offsetHeight * 0.65 : 320;
+      if (window.scrollY > triggerY) {
+        floatingTopBtnEl.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
+        floatingTopBtnEl.classList.add('translate-y-0', 'opacity-100', 'pointer-events-auto');
+      } else {
+        floatingTopBtnEl.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none');
+        floatingTopBtnEl.classList.remove('translate-y-0', 'opacity-100', 'pointer-events-auto');
+      }
+    }
+    window.addEventListener('scroll', handlePageScroll, { passive: true });
+
+    /**
+     * Initialize Three.js Scene, Showroom Lighting, Turntable Floor, and 3D Vehicle
+     */
+    function initThreeScene() {
+      const width = threeContainerEl.clientWidth;
+      const height = threeContainerEl.clientHeight;
+
+      scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x050912, 0.042);
+
+      camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
+      camera.position.copy(targetCamPos);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.25;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      threeContainerEl.appendChild(renderer.domElement);
+
+      // OrbitControls for interactive user mouse/touch inspection
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      controls.minDistance = 1.35;
+      controls.maxDistance = 8.5;
+      controls.maxPolarAngle = Math.PI * 0.485;
+      controls.target.copy(targetLookAt);
+
+      controls.addEventListener('start', () => {
+        isCameraLerping = false;
+        autoOrbitOverview = false;
+      });
+
+      // Studio Showroom Lighting
+      const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 1.45);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.85);
+      keyLight.position.set(-4, 6, 5);
+      scene.add(keyLight);
+
+      const fillLight = new THREE.DirectionalLight(0xe2e8f0, 1.25);
+      fillLight.position.set(4, 4, -5);
+      scene.add(fillLight);
+
+      const rimLight = new THREE.DirectionalLight(0x06b6d4, 1.0);
+      rimLight.position.set(5, 3, 4);
+      scene.add(rimLight);
+
+      buildShowroomFloor();
+      buildVehicleModel();
+      buildHotspotPins();
+
+      window.addEventListener('resize', onWindowResize);
+    }
+
+    /**
+     * Build Dark Reflective Showroom Floor, Ambient Shadow Pool & Turntable Rings
+     */
+    function buildShowroomFloor() {
+      const floorGeo = new THREE.CircleGeometry(15, 64);
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: 0x050912,
+        roughness: 0.35,
+        metalness: 0.65
+      });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = 0;
+      scene.add(floor);
+
+      // Subtle Grid Helper
+      const grid = new THREE.GridHelper(16, 32, 0x0e7490, 0x0f172a);
+      grid.position.y = 0.002;
+      scene.add(grid);
+
+      // Soft Contact Shadow Pool Beneath Vehicle
+      const shadowCanvas = document.createElement('canvas');
+      shadowCanvas.width = 256;
+      shadowCanvas.height = 256;
+      const ctx = shadowCanvas.getContext('2d');
+      const grad = ctx.createRadialGradient(128, 128, 16, 128, 128, 120);
+      grad.addColorStop(0, 'rgba(0, 0, 0, 0.85)');
+      grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.45)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
+
+      const shadowPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(5.2, 2.7),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowCanvas), transparent: true, depthWrite: false })
+      );
+      shadowPlane.rotation.x = -Math.PI / 2;
+      shadowPlane.position.y = 0.004;
+      scene.add(shadowPlane);
+
+      // Glowing Turntable Rings around Vehicle
+      const ringRadii = [2.65, 2.72, 3.35];
+      ringRadii.forEach((r, idx) => {
+        const ringGeo = new THREE.RingGeometry(r - 0.015, r, 72);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: idx === 1 ? 0x22d3ee : 0x0284c7,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: idx === 1 ? 0.55 : 0.25
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.006;
+        scene.add(ring);
+      });
+    }
+
+    /**
+     * Helper to create realistic metallic/anodized PBR materials registered to a subsystem
+     */
+    function makeSubsystemMaterial(key, colorHex, emissiveHex, metalness = 0.78, roughness = 0.28, baseEmissive = 0.28) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        emissive: emissiveHex,
+        emissiveIntensity: baseEmissive,
+        metalness,
+        roughness,
+        transparent: true,
+        opacity: 0.0
+      });
+      mat.userData.baseEmissive = baseEmissive;
+      subsystemMaterials[key].push(mat);
+      return mat;
+    }
+
+    /**
+     * Helper to generate a realistic toothed helical spur gear mesh
+     */
+    function createGearMesh(radius, thickness, teeth, material) {
+      const shape = new THREE.Shape();
+      const innerR = radius * 0.86;
+      const outerR = radius;
+      const step = (Math.PI * 2) / teeth;
+
+      for (let i = 0; i < teeth; i++) {
+        const a0 = i * step;
+        const a1 = a0 + step * 0.22;
+        const a2 = a0 + step * 0.45;
+        const a3 = a0 + step * 0.68;
+
+        if (i === 0) shape.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+        else shape.lineTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+        shape.lineTo(Math.cos(a1) * outerR, Math.sin(a1) * outerR);
+        shape.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+        shape.lineTo(Math.cos(a3) * innerR, Math.sin(a3) * innerR);
+      }
+      shape.closePath();
+
+      // Center bore hole
+      const hole = new THREE.Path();
+      hole.absarc(0, 0, radius * 0.28, 0, Math.PI * 2, true);
+      shape.holes.push(hole);
+
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: thickness,
+        bevelEnabled: true,
+        bevelSegments: 1,
+        steps: 1,
+        bevelSize: 0.004,
+        bevelThickness: 0.004
+      });
+      geo.center();
+      return new THREE.Mesh(geo, material);
+    }
+
+    /**
+     * Load 2024 BYD Seal U DM-i GLB Shell + Build Detailed Realistic Hardware Assemblies
+     */
+    function buildVehicleModel() {
+      vehicleGroup = new THREE.Group();
+      scene.add(vehicleGroup);
+
+      const loader = new THREE.GLTFLoader();
+      loader.load(
+        MODEL_URL,
+        (gltf) => {
+          const model = gltf.scene;
+          const box3 = new THREE.Box3().setFromObject(model);
+          const size = new THREE.Vector3();
+          box3.getSize(size);
+
+          // Rotate so vehicle longitudinal axis runs along X (front bumper facing -X)
+          if (size.z > size.x) {
+            model.rotation.y = -Math.PI / 2;
+          }
+
+          // Scale to 4.55 scene units to match turntable & internal subsystem coordinates
+          model.updateMatrixWorld(true);
+          box3.setFromObject(model);
+          box3.getSize(size);
+          const scale = 4.55 / Math.max(size.x, size.z);
+          model.scale.setScalar(scale);
+
+          // Center X/Z on turntable and rest tires flush on floor (Y = 0)
+          model.updateMatrixWorld(true);
+          box3.setFromObject(model);
+          const center = new THREE.Vector3();
+          box3.getCenter(center);
+          model.position.set(-center.x, -box3.min.y, -center.z);
+
+          // Register all GLB materials so X-ray cutaway opacity animates smoothly
+          model.traverse((node) => {
+            if (node.isMesh && node.material) {
+              const mats = Array.isArray(node.material) ? node.material : [node.material];
+              mats.forEach((m) => {
+                if (!m || glbMaterials.includes(m)) return;
+                const isGlass = /glass|window|windshield|transparent/i.test(node.name + ' ' + m.name) || m.opacity < 0.95;
+                m.userData.baseOpacity = isGlass ? (m.opacity < 0.95 ? m.opacity : 0.45) : 1.0;
+                m.transparent = true;
+                glbMaterials.push(m);
+              });
+            }
+          });
+
+          vehicleGroup.add(model);
+          if (modelLoaderBadgeEl) modelLoaderBadgeEl.style.display = 'none';
+        },
+        undefined,
+        (error) => {
+          console.error('Failed to load GLB model:', error);
+          if (modelLoaderBadgeEl) {
+            modelLoaderBadgeEl.innerHTML = `
+              <div class="rounded-xl bg-red-950/90 border border-red-400/50 px-4 py-2.5 font-mono text-xs text-red-200 shadow-lg">
+                ERROR: Could not load 2024_byd_seal_u_dm-i.glb — ensure it is in the same folder as index.html.
+              </div>
+            `;
+          }
+        }
+      );
+
+      // =================================================================
+      // 1. POWERTRAIN: 1.5L XIAOYUN ATKINSON ICE + COOLING + EXHAUST
+      // =================================================================
+      const powertrainGroup = new THREE.Group();
+      const castAlumMat = makeSubsystemMaterial('powertrain', 0xcbd5e1, 0xb45309, 0.85, 0.34, 0.22);
+      const valveCoverMat = makeSubsystemMaterial('powertrain', 0x334155, 0xd97706, 0.55, 0.42, 0.35);
+      const intakeDarkMat = makeSubsystemMaterial('powertrain', 0x1e293b, 0x92400e, 0.25, 0.65, 0.22);
+      const bronzeBrassMat = makeSubsystemMaterial('powertrain', 0xf59e0b, 0xd97706, 0.88, 0.22, 0.45);
+      const stainlessExhaustMat = makeSubsystemMaterial('powertrain', 0xd97706, 0xb45309, 0.82, 0.28, 0.32);
+
+      // Lower Crankcase & Oil Sump Pan
+      const oilSump = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.36), castAlumMat);
+      oilSump.position.set(-1.74, 0.56, -0.24);
+      powertrainGroup.add(oilSump);
+
+      // Ribbed Cylinder Block
+      const cylBlock = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.25, 0.38), castAlumMat);
+      cylBlock.position.set(-1.74, 0.75, -0.24);
+      powertrainGroup.add(cylBlock);
+
+      for (let r = 0; r < 5; r++) {
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.015, 0.40), bronzeBrassMat);
+        rib.position.set(-1.74, 0.67 + r * 0.04, -0.24);
+        powertrainGroup.add(rib);
+      }
+
+      // Cylinder Head & DOHC Cam Cover
+      const cylHead = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.11, 0.40), castAlumMat);
+      cylHead.position.set(-1.74, 0.92, -0.24);
+      powertrainGroup.add(cylHead);
+
+      const camCover = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.08, 0.34), valveCoverMat);
+      camCover.position.set(-1.74, 1.01, -0.24);
+      powertrainGroup.add(camCover);
+
+      // 4 Coil-on-Plug Ignition Packs + Fuel Rail
+      const fuelRail = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.44, 12), bronzeBrassMat);
+      fuelRail.rotation.z = Math.PI / 2;
+      fuelRail.position.set(-1.74, 1.04, -0.10);
+      powertrainGroup.add(fuelRail);
+
+      for (let i = 0; i < 4; i++) {
+        const coil = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.05, 0.075), bronzeBrassMat);
+        coil.position.set(-1.89 + i * 0.10, 1.06, -0.24);
+        powertrainGroup.add(coil);
+
+        // Intake Manifold Runner Tubes (4 runners curving forward into plenum)
+        const runner = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.16, 12), intakeDarkMat);
+        runner.rotation.x = Math.PI / 3;
+        runner.position.set(-1.89 + i * 0.10, 0.94, -0.44);
+        powertrainGroup.add(runner);
+      }
+
+      // Intake Plenum Chamber & Throttle Body
+      const intakePlenum = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.44, 16), intakeDarkMat);
+      intakePlenum.rotation.z = Math.PI / 2;
+      intakePlenum.position.set(-1.74, 0.89, -0.50);
+      powertrainGroup.add(intakePlenum);
+
+      // Front Timing Cover + Serpentine Belt Pulleys (Accessory Drive on -Z side)
+      const timingCover = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.42, 0.32), castAlumMat);
+      timingCover.position.set(-1.99, 0.80, -0.24);
+      powertrainGroup.add(timingCover);
+
+      const crankPulley = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 20), bronzeBrassMat);
+      crankPulley.rotation.z = Math.PI / 2;
+      crankPulley.position.set(-2.02, 0.68, -0.24);
+      powertrainGroup.add(crankPulley);
+      animatedGears.push({ mesh: crankPulley, axis: 'x', speed: 0.06 });
+
+      const waterPumpPulley = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 18), bronzeBrassMat);
+      waterPumpPulley.rotation.z = Math.PI / 2;
+      waterPumpPulley.position.set(-2.02, 0.88, -0.17);
+      powertrainGroup.add(waterPumpPulley);
+      animatedGears.push({ mesh: waterPumpPulley, axis: 'x', speed: -0.08 });
+
+      // Front Radiator Core + Twin Electric Cooling Fans
+      const radiatorCore = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.44, 0.86), castAlumMat);
+      radiatorCore.position.set(-2.14, 0.72, 0.0);
+      powertrainGroup.add(radiatorCore);
+
+      [-0.22, 0.22].forEach((zOff) => {
+        const fanShroud = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.03, 24), intakeDarkMat);
+        fanShroud.rotation.z = Math.PI / 2;
+        fanShroud.position.set(-2.10, 0.72, zOff);
+        powertrainGroup.add(fanShroud);
+      });
+
+      // Exhaust Header, Close-Coupled Catalytic Converter, Exhaust Pipe & Rear Fuel Tank
+      const catConverter = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.24, 18), stainlessExhaustMat);
+      catConverter.rotation.z = Math.PI / 6;
+      catConverter.position.set(-1.52, 0.72, -0.05);
+      powertrainGroup.add(catConverter);
+
+      const exhaustMidPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 2.65, 14), stainlessExhaustMat);
+      exhaustMidPipe.rotation.z = Math.PI / 2;
+      exhaustMidPipe.position.set(-0.22, 0.44, -0.26);
+      powertrainGroup.add(exhaustMidPipe);
+
+      const rearMuffler = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.56, 18), castAlumMat);
+      rearMuffler.rotation.x = Math.PI / 2;
+      rearMuffler.position.set(1.75, 0.42, -0.18);
+      powertrainGroup.add(rearMuffler);
+
+      // Saddle Fuel Tank Ahead of Rear Axle
+      const fuelTank = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.22, 0.96), valveCoverMat);
+      fuelTank.position.set(1.18, 0.54, 0.0);
+      powertrainGroup.add(fuelTank);
+
+      const fuelFillerNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.48, 12), bronzeBrassMat);
+      fuelFillerNeck.rotation.x = -Math.PI / 4;
+      fuelFillerNeck.position.set(1.22, 0.74, -0.58);
+      powertrainGroup.add(fuelFillerNeck);
+
+      vehicleGroup.add(powertrainGroup);
+
+      // =================================================================
+      // 2. TRANSMISSION: EHS SINGLE-SPEED REDUCTION GEARBOX & AXLES
+      // =================================================================
+      const transGroup = new THREE.Group();
+      const gearSteelMat = makeSubsystemMaterial('transmission', 0x38bdf8, 0x0284c7, 0.90, 0.18, 0.42);
+      const axleShaftMat = makeSubsystemMaterial('transmission', 0x94a3b8, 0x0369a1, 0.88, 0.24, 0.28);
+      const cvBootMat = makeSubsystemMaterial('transmission', 0x1e293b, 0x0891b2, 0.25, 0.72, 0.22);
+      const casingGlassMat = makeSubsystemMaterial('transmission', 0x7dd3fc, 0x06b6d4, 0.5, 0.2, 0.2);
+
+      // 3-Stage Meshing Helical Gears (Input Pinion -> Countershaft -> Final Drive Bull Gear)
+      const inputPinion = createGearMesh(0.085, 0.075, 16, gearSteelMat);
+      inputPinion.position.set(-1.38, 0.64, 0.04);
+      transGroup.add(inputPinion);
+      animatedGears.push({ mesh: inputPinion, axis: 'z', speed: 0.075 });
+
+      const counterGear = createGearMesh(0.125, 0.085, 24, gearSteelMat);
+      counterGear.position.set(-1.46, 0.51, 0.04);
+      transGroup.add(counterGear);
+      animatedGears.push({ mesh: counterGear, axis: 'z', speed: -0.05 });
+
+      const finalBullGear = createGearMesh(0.175, 0.095, 34, gearSteelMat);
+      finalBullGear.position.set(-1.42, 0.38, 0.0);
+      transGroup.add(finalBullGear);
+      animatedGears.push({ mesh: finalBullGear, axis: 'z', speed: 0.028 });
+
+      // Differential Carrier Housing
+      const diffCarrier = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.24, 20), axleShaftMat);
+      diffCarrier.rotation.x = Math.PI / 2;
+      diffCarrier.position.set(-1.42, 0.38, 0.0);
+      transGroup.add(diffCarrier);
+
+      // Left & Right Half-Shaft Axles + Inner/Outer Pleated CV Joint Boots
+      const frontAxle = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.66, 16), axleShaftMat);
+      frontAxle.rotation.x = Math.PI / 2;
+      frontAxle.position.set(-1.42, 0.38, 0.0);
+      transGroup.add(frontAxle);
+
+      [-0.68, -0.22, 0.22, 0.68].forEach((zPos) => {
+        const cvBoot = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.034, 0.11, 16), cvBootMat);
+        cvBoot.rotation.x = zPos < 0 ? Math.PI / 2 : -Math.PI / 2;
+        cvBoot.position.set(-1.42, 0.38, zPos);
+        transGroup.add(cvBoot);
+      });
+
+      // Machined Gearbox Outer Casing Silhouette + Precision Edges
+      const housingGeo = new THREE.BoxGeometry(0.42, 0.48, 0.34);
+      const housingEdges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(housingGeo),
+        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 })
+      );
+      housingEdges.position.set(-1.42, 0.50, 0.02);
+      transGroup.add(housingEdges);
+
+      vehicleGroup.add(transGroup);
+
+      // =================================================================
+      // 3. BATTERY: UNDERFLOOR LFP BLADE PACK + LIQUID COOLING + BDU
+      // =================================================================
+      const batteryGroup = new THREE.Group();
+      const packFrameMat = makeSubsystemMaterial('battery', 0x475569, 0x047857, 0.82, 0.32, 0.24);
+      const bladeCellMat = makeSubsystemMaterial('battery', 0x10b981, 0x059669, 0.72, 0.24, 0.42);
+      const busbarCopperMat = makeSubsystemMaterial('battery', 0xf97316, 0xea580c, 0.90, 0.20, 0.38);
+      const coolantPipeMat = makeSubsystemMaterial('battery', 0x38bdf8, 0x0284c7, 0.65, 0.28, 0.38);
+
+      // Extruded Aluminum Crash-Rail Perimeter Tray & Bottom Cooling Plate
+      const bottomColdPlate = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.035, 1.32), packFrameMat);
+      bottomColdPlate.position.set(0.02, 0.31, 0.0);
+      batteryGroup.add(bottomColdPlate);
+
+      // Left & Right Side Impact Crash Rails
+      [-0.65, 0.65].forEach((zSide) => {
+        const sideRail = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.13, 0.06), packFrameMat);
+        sideRail.position.set(0.02, 0.37, zSide);
+        batteryGroup.add(sideRail);
+      });
+
+      // Front & Rear Structural End Beams + Center Divider Beam
+      [-0.96, 0.02, 1.00].forEach((xBeam) => {
+        const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.125, 1.26), packFrameMat);
+        crossBeam.position.set(xBeam, 0.37, 0.0);
+        batteryGroup.add(crossBeam);
+      });
+
+      // 20 Transverse Prismatic LFP Blade Cells (arranged in two 10-cell banks)
+      const bladeGeo = new THREE.BoxGeometry(0.068, 0.095, 1.18);
+      const terminalGeo = new THREE.BoxGeometry(0.04, 0.014, 0.06);
+      for (let i = 0; i < 20; i++) {
+        const xCell = -0.86 + (i < 10 ? i * 0.086 : i * 0.086 + 0.06);
+        const blade = new THREE.Mesh(bladeGeo, bladeCellMat);
+        blade.position.set(xCell, 0.38, 0.0);
+        batteryGroup.add(blade);
+
+        // Positive/Negative Copper Cell Interconnect Tabs on Both Ends
+        [-0.56, 0.56].forEach((zTab) => {
+          const tab = new THREE.Mesh(terminalGeo, busbarCopperMat);
+          tab.position.set(xCell, 0.435, zTab);
+          batteryGroup.add(tab);
+        });
+      }
+
+      // Main Collector Copper Busbars Running Along Both Cell Banks
+      [-0.56, 0.56].forEach((zBus) => {
+        const collectorBar = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.012, 0.032), busbarCopperMat);
+        collectorBar.position.set(0.02, 0.445, zBus);
+        batteryGroup.add(collectorBar);
+      });
+
+      // Front Battery Distribution Unit (BDU / Contactor Box) & Service Disconnect
+      const bduBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.11, 0.38), packFrameMat);
+      bduBox.position.set(-1.06, 0.41, 0.0);
+      batteryGroup.add(bduBox);
+
+      const msdPlug = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.08), busbarCopperMat);
+      msdPlug.position.set(-1.06, 0.48, 0.0);
+      batteryGroup.add(msdPlug);
+
+      // Liquid Cooling Inlet & Outlet Manifolds
+      [-0.28, 0.28].forEach((zCool) => {
+        const coolLine = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.45, 12), coolantPipeMat);
+        coolLine.rotation.z = Math.PI / 2;
+        coolLine.position.set(-1.22, 0.34, zCool);
+        batteryGroup.add(coolLine);
+      });
+
+      vehicleGroup.add(batteryGroup);
+
+      // =================================================================
+      // 4. INVERTER & MOTOR: 3-PHASE SVPWM INVERTER + HAIRPIN PMSM
+      // =================================================================
+      const inverterGroup = new THREE.Group();
+      const invAlumMat = makeSubsystemMaterial('inverter', 0x64748b, 0x6d28d9, 0.85, 0.28, 0.30);
+      const invAccentMat = makeSubsystemMaterial('inverter', 0x8b5cf6, 0x7c3aed, 0.72, 0.24, 0.48);
+      const hvOrangeMat = makeSubsystemMaterial('inverter', 0xf97316, 0xea580c, 0.45, 0.38, 0.45);
+      const copperWindingMat = makeSubsystemMaterial('inverter', 0xd97706, 0x9333ea, 0.92, 0.18, 0.42);
+      const rotorSteelMat = makeSubsystemMaterial('inverter', 0xc4b5fd, 0x8b5cf6, 0.88, 0.20, 0.38);
+
+      // Die-Cast Aluminum Inverter Enclosure + Top Capacitor Cover
+      const invLowerHousing = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.40), invAlumMat);
+      invLowerHousing.position.set(-1.35, 0.94, 0.28);
+      inverterGroup.add(invLowerHousing);
+
+      const invTopCover = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.04, 0.38), invAccentMat);
+      invTopCover.position.set(-1.35, 1.03, 0.28);
+      inverterGroup.add(invTopCover);
+
+      // 7 Extruded Heat-Sink Cooling Fins Across Top of Inverter
+      for (let f = 0; f < 7; f++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.025, 0.018), invAlumMat);
+        fin.position.set(-1.35, 1.06, 0.13 + f * 0.05);
+        inverterGroup.add(fin);
+      }
+
+      // Twin Shielded Orange HVDC+ / HVDC- Cables Routing from Battery BDU to Inverter
+      [-0.04, 0.04].forEach((zOff) => {
+        const hvCable = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.56, 12), hvOrangeMat);
+        hvCable.rotation.z = -Math.PI / 3.2;
+        hvCable.position.set(-1.18, 0.68, 0.24 + zOff);
+        inverterGroup.add(hvCable);
+
+        // Orange HVIL Gland Connector at Inverter Rear Wall
+        const hvPlug = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.07, 14), hvOrangeMat);
+        hvPlug.rotation.z = Math.PI / 2;
+        hvPlug.position.set(-1.10, 0.93, 0.24 + zOff);
+        inverterGroup.add(hvPlug);
+      });
+
+      // 3-Phase AC Copper Busbars (U, V, W) Linking Inverter Down to PMSM Terminal Block
+      [-0.07, 0.0, 0.07].forEach((xPhase) => {
+        const acBusbar = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.20, 0.014), copperWindingMat);
+        acBusbar.position.set(-1.35 + xPhase, 0.80, 0.32);
+        inverterGroup.add(acBusbar);
+      });
+
+      // Hairpin PMSM Traction Motor Outer Finned Stator Barrel
+      const motorBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.185, 0.34, 28), invAlumMat);
+      motorBarrel.rotation.x = Math.PI / 2;
+      motorBarrel.position.set(-1.35, 0.64, 0.28);
+      inverterGroup.add(motorBarrel);
+
+      // Visible Copper Hairpin End-Windings Ring on Front/Rear of Stator
+      [-0.175, 0.175].forEach((zEnd) => {
+        const hairpinRing = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.026, 12, 28), copperWindingMat);
+        hairpinRing.position.set(-1.35, 0.64, 0.28 + zEnd);
+        inverterGroup.add(hairpinRing);
+      });
+
+      // Internal Laminated Permanent-Magnet Rotor Core + Output Spline Shaft
+      const pmsmRotor = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.38, 20), rotorSteelMat);
+      pmsmRotor.rotation.x = Math.PI / 2;
+      pmsmRotor.position.set(-1.35, 0.64, 0.28);
+      inverterGroup.add(pmsmRotor);
+      animatedGears.push({ mesh: pmsmRotor, axis: 'y', speed: 0.075 });
+
+      vehicleGroup.add(inverterGroup);
+    }
+
+    /**
+     * Build Floating DOM Hotspot Pins Synchronized to 3D World Coordinates
+     */
+    function buildHotspotPins() {
+      hotspotsLayerEl.innerHTML = HOTSPOTS.map((hs, idx) => `
+        <button
+          id="hs-pin-${idx}"
+          onclick="selectSubsystem(${hs.subsystemIndex}, true, false)"
+          class="hotspot-pin pointer-events-auto group flex items-center gap-1.5 cursor-pointer focus:outline-none"
+          title="Inspect ${hs.label}"
+        >
+          <span class="relative flex h-6 w-6 items-center justify-center">
+            <span class="hotspot-pulse absolute inline-flex h-full w-full rounded-full opacity-75" style="background-color: ${hs.color}"></span>
+            <span
+              class="relative inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-950 font-mono text-[10px] font-bold text-slate-950 shadow-lg"
+              style="background-color: ${hs.color}"
+            >
+              ${hs.num}
+            </span>
+          </span>
+          <span class="hidden sm:inline-block rounded-md bg-garage-950/90 border border-white/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-100 group-hover:border-cyan-400 group-hover:text-white shadow-md backdrop-blur-sm">
+            ${hs.label}
+          </span>
+        </button>
+      `).join('');
+    }
+
+    /**
+     * Project 3D Subsystem Anchors to 2D Viewport Coordinates Every Frame
+     */
+    function updateHotspotProjections() {
+      const width = threeContainerEl.clientWidth;
+      const height = threeContainerEl.clientHeight;
+      const tempVec = new THREE.Vector3();
+
+      HOTSPOTS.forEach((hs, idx) => {
+        const pinEl = document.getElementById(`hs-pin-${idx}`);
+        if (!pinEl) return;
+
+        tempVec.copy(hs.pos);
+        tempVec.project(camera);
+
+        if (tempVec.z > 1) {
+          pinEl.style.opacity = '0';
+          pinEl.style.pointerEvents = 'none';
+          return;
+        }
+
+        const x = (tempVec.x * 0.5 + 0.5) * width;
+        const y = (-(tempVec.y * 0.5) + 0.5) * height;
+
+        pinEl.style.left = `${x}px`;
+        pinEl.style.top = `${y}px`;
+        pinEl.style.opacity = '1';
+        pinEl.style.pointerEvents = 'auto';
+      });
+    }
+
+    /**
+     * Main 60fps WebGL Render & Camera Choreography Loop
+     */
+    function animate() {
+      requestAnimationFrame(animate);
+
+      if (autoOrbitOverview && currentIndex === 0 && !isCameraLerping) {
+        const angle = 0.0022;
+        const x = camera.position.x - controls.target.x;
+        const z = camera.position.z - controls.target.z;
+        camera.position.x = controls.target.x + x * Math.cos(angle) - z * Math.sin(angle);
+        camera.position.z = controls.target.z + x * Math.sin(angle) + z * Math.cos(angle);
+      }
+
+      if (isCameraLerping) {
+        camera.position.lerp(targetCamPos, 0.085);
+        controls.target.lerp(targetLookAt, 0.085);
+
+        if (
+          camera.position.distanceTo(targetCamPos) < 0.015 &&
+          controls.target.distanceTo(targetLookAt) < 0.015
+        ) {
+          camera.position.copy(targetCamPos);
+          controls.target.copy(targetLookAt);
+          isCameraLerping = false;
+        }
+      }
+
+      // Smoothly interpolate GLB exterior X-ray translucency
+      currentShellOpacity += (targetShellOpacity - currentShellOpacity) * 0.08;
+      if (glbMaterials.length > 0) {
+        const isSolid = currentShellOpacity > 0.95;
+        glbMaterials.forEach((m) => {
+          m.opacity = m.userData.baseOpacity * currentShellOpacity;
+          m.depthWrite = isSolid && m.userData.baseOpacity > 0.9;
+        });
+      }
+
+      // Rotate meshing gears, engine pulleys & PMSM rotor around their designated axes
+      animatedGears.forEach((g) => {
+        const ax = g.axis || 'y';
+        g.mesh.rotation[ax] += g.speed;
+      });
+
+      controls.update();
+      updateHotspotProjections();
+
+      hudCamCoordsEl.textContent = `CAM: [${camera.position.x.toFixed(2)}, ${camera.position.y.toFixed(2)}, ${camera.position.z.toFixed(2)}]`;
+
+      renderer.render(scene, camera);
+    }
+
+    /**
+     * Handle Responsive Container Resizing
+     */
+    function onWindowResize() {
+      if (!threeContainerEl || !renderer || !camera) return;
+      const width = threeContainerEl.clientWidth;
+      const height = threeContainerEl.clientHeight;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+    }
+
+    /**
+     * Build Top Navigation Tabs and Bottom Slide Progress Dots
+     */
+    function initNavigation() {
+      navTabsEl.innerHTML = SUBSYSTEMS.map((item, idx) => `
+        <button
+          id="tab-btn-${idx}"
+          onclick="selectSubsystem(${idx}, true, true)"
+          class="px-3 py-1.5 rounded-lg font-mono text-[11px] sm:text-xs font-medium whitespace-nowrap transition cursor-pointer border"
+        >
+          ${item.shortName}
+        </button>
+      `).join('');
+
+      slideDotsEl.innerHTML = SUBSYSTEMS.map((_, idx) => `
+        <button
+          id="dot-btn-${idx}"
+          onclick="selectSubsystem(${idx}, true, true)"
+          aria-label="Go to slide ${idx + 1}"
+          class="h-2 rounded-full transition-all cursor-pointer"
+        ></button>
+      `).join('');
+    }
+
+    /**
+     * Native SVG chart renderer (multi-series line / scatter, tabs, legend, hover readout)
+     */
+    let currentChartTab = 0;
+    const CHW = 640, CHH = 330, CML = 66, CMR = 20, CMT = 14, CMB = 50;
+    const chartTabsEl = document.getElementById('chart-tabs');
+    const chartCanvasEl = document.getElementById('chart-canvas');
+    const chartReadoutEl = document.getElementById('chart-readout');
+    const chartLegendEl = document.getElementById('chart-legend');
+    let activeChart = null;
+
+    function niceScale(min, max, n) {
+      const span = (max - min) || 1;
+      const raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), norm = raw / mag;
+      const step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 3.5 ? 2.5 : norm < 7 ? 5 : 10) * mag;
+      const lo = Math.floor(min / step + 1e-9) * step, hi = Math.ceil(max / step - 1e-9) * step;
+      const ticks = [];
+      for (let t = lo; t <= hi + step * 1e-6; t += step) ticks.push(+t.toFixed(10));
+      return { lo, hi, step, ticks };
+    }
+    function fmtTick(t, step) {
+      if (step >= 1) return Math.round(t).toLocaleString('en-US');
+      return t.toFixed(step >= 0.1 ? 1 : 2);
+    }
+    function fmtVal(x) {
+      const a = Math.abs(x);
+      return (a >= 100 ? x.toFixed(0) : a >= 10 ? x.toFixed(1) : x.toFixed(2)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+
+    function buildChart(tab) {
+      let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+      tab.series.forEach(s => s.x.forEach((x, i) => {
+        const y = s.y[i];
+        if (x < xmin) xmin = x; if (x > xmax) xmax = x;
+        if (y < ymin) ymin = y; if (y > ymax) ymax = y;
+      }));
+      (tab.hlines || []).forEach(h => { if (h.y > ymax) ymax = h.y; });
+      if (tab.xRange) { xmin = tab.xRange[0]; xmax = tab.xRange[1]; }
+      if (tab.yRange) { ymin = tab.yRange[0]; ymax = tab.yRange[1]; } else { ymin = Math.min(0, ymin); ymax = ymax * 1.04; }
+      const xs = niceScale(xmin, xmax, 6), ys = niceScale(ymin, ymax, 5);
+      const X0 = tab.xRange ? xmin : xs.lo, X1 = tab.xRange ? xmax : xs.hi;
+      const Y0 = ys.lo, Y1 = ys.hi;
+      const pw = CHW - CML - CMR, ph = CHH - CMT - CMB;
+      const sx = x => CML + (x - X0) / (X1 - X0) * pw;
+      const sy = y => CMT + (1 - (y - Y0) / (Y1 - Y0)) * ph;
+      let svg = `<svg viewBox="0 0 ${CHW} ${CHH}" class="w-full h-auto block" id="chart-svg">`;
+      ys.ticks.forEach(t => {
+        svg += `<line x1="${CML}" x2="${CHW - CMR}" y1="${sy(t).toFixed(1)}" y2="${sy(t).toFixed(1)}" stroke="${t === 0 ? '#94a3b8' : '#e2e8f0'}" stroke-width="1"/>`;
+        svg += `<text x="${CML - 8}" y="${(sy(t) + 3.5).toFixed(1)}" text-anchor="end" fill="#64748b" font-family="JetBrains Mono" font-size="10">${fmtTick(t, ys.step)}</text>`;
+      });
+      xs.ticks.filter(t => t >= X0 - 1e-9 && t <= X1 + 1e-9).forEach(t => {
+        svg += `<line x1="${sx(t).toFixed(1)}" x2="${sx(t).toFixed(1)}" y1="${CMT}" y2="${CMT + ph}" stroke="#f1f5f9" stroke-width="1"/>`;
+        svg += `<text x="${sx(t).toFixed(1)}" y="${CMT + ph + 16}" text-anchor="middle" fill="#64748b" font-family="JetBrains Mono" font-size="10">${fmtTick(t, xs.step)}</text>`;
+      });
+      svg += `<line x1="${CML}" x2="${CML}" y1="${CMT}" y2="${CMT + ph}" stroke="#64748b" stroke-width="1.3"/>`;
+      svg += `<line x1="${CML}" x2="${CHW - CMR}" y1="${CMT + ph}" y2="${CMT + ph}" stroke="#64748b" stroke-width="1.3"/>`;
+      (tab.hlines || []).forEach(h => {
+        svg += `<line x1="${CML}" x2="${CHW - CMR}" y1="${sy(h.y).toFixed(1)}" y2="${sy(h.y).toFixed(1)}" stroke="#e11d48" stroke-width="1.3" stroke-dasharray="6 4"/>`;
+        svg += `<text x="${CHW - CMR - 4}" y="${(sy(h.y) - 5).toFixed(1)}" text-anchor="end" fill="#be123c" font-family="JetBrains Mono" font-size="10" font-weight="600">${h.label}</text>`;
+      });
+      (tab.markers || []).forEach(m => {
+        svg += `<line x1="${sx(m.x).toFixed(1)}" x2="${sx(m.x).toFixed(1)}" y1="${CMT}" y2="${CMT + ph}" stroke="#64748b" stroke-width="1.1" stroke-dasharray="3 4"/>`;
+        const right = sx(m.x) > CHW - 120;
+        svg += `<text x="${(sx(m.x) + (right ? -4 : 4)).toFixed(1)}" y="${CMT + 11}" text-anchor="${right ? 'end' : 'start'}" fill="#475569" font-family="JetBrains Mono" font-size="10" font-weight="600">${m.label}</text>`;
+      });
+      tab.series.forEach(s => {
+        const col = s.color || SUBSYSTEMS[currentIndex].theme.stroke;
+        if (s.kind === 'scatter') {
+          svg += `<g fill="${col}" fill-opacity="0.55">` + s.x.map((x, i) => `<circle cx="${sx(x).toFixed(1)}" cy="${sy(s.y[i]).toFixed(1)}" r="2.2"/>`).join('') + '</g>';
+        } else {
+          const d = s.x.map((x, i) => (i ? 'L' : 'M') + sx(x).toFixed(1) + ' ' + sy(s.y[i]).toFixed(1)).join('');
+          svg += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${s.width || 2}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ''} stroke-linejoin="round"/>`;
+          if (s.kind === 'linepts') svg += s.x.map((x, i) => `<circle cx="${sx(x).toFixed(1)}" cy="${sy(s.y[i]).toFixed(1)}" r="3.6" fill="#fff" stroke="${col}" stroke-width="2"/>`).join('');
+        }
+      });
+      svg += `<line id="chart-cross" x1="0" x2="0" y1="${CMT}" y2="${CMT + ph}" stroke="#0f172a" stroke-width="1" stroke-dasharray="2 3" visibility="hidden"/>`;
+      svg += `<text x="${CML + pw / 2}" y="${CHH - 6}" text-anchor="middle" fill="#334155" font-family="JetBrains Mono" font-size="11" font-weight="600">${tab.xLabel}</text>`;
+      svg += `<text x="15" y="${CMT + ph / 2}" text-anchor="middle" fill="#334155" font-family="JetBrains Mono" font-size="11" font-weight="600" transform="rotate(-90 15 ${CMT + ph / 2})">${tab.yLabel}</text>`;
+      svg += '</svg>';
+      activeChart = { tab, X0, X1, pw, sx };
+      return svg;
+    }
+
+    function renderChartTabs() {
+      const data = SUBSYSTEMS[currentIndex];
+      const tabs = data.charts;
+      chartTabsEl.innerHTML = tabs.length > 1 ? tabs.map((t, i) => `
+        <button onclick="currentChartTab=${i};renderChartTabs()" class="px-3 py-1.5 rounded-lg font-mono text-[11px] font-semibold border transition cursor-pointer ${i === currentChartTab ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-400'}">${t.tab}</button>`).join('') : '';
+      const tab = tabs[currentChartTab];
+      chartSlotTitleEl.textContent = tab.title;
+      chartSlotSubtitleEl.textContent = tab.subtitle;
+      chartPillBadgeEl.textContent = tab.badge;
+      chartPillBadgeEl.className = `font-mono text-[11px] font-semibold ${data.theme.pillBg} border px-2.5 py-1 rounded-md`;
+      chartCanvasEl.innerHTML = buildChart(tab);
+      chartReadoutEl.textContent = tab.hover === false ? (tab.note || '') : 'Hover the plot to read values';
+      chartLegendEl.innerHTML = tab.series.map(s => {
+        const col = s.color || data.theme.stroke;
+        const sw = s.kind === 'scatter' ? `<span class="inline-block w-2.5 h-2.5 rounded-full" style="background:${col}"></span>`
+          : `<span class="inline-block w-5 border-t-2" style="border-color:${col};${s.dash ? 'border-top-style:dashed' : ''}"></span>`;
+        return `<span class="flex items-center gap-2">${sw}${s.name}</span>`;
+      }).join('');
+      const svgEl = document.getElementById('chart-svg');
+      if (tab.hover !== false) {
+        svgEl.addEventListener('mousemove', onChartMove);
+        svgEl.addEventListener('mouseleave', () => { document.getElementById('chart-cross').setAttribute('visibility', 'hidden'); chartReadoutEl.textContent = 'Hover the plot to read values'; });
+      }
+    }
+
+    function nearestIdx(xs, x) {
+      let lo = 0, hi = xs.length - 1;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (xs[m] <= x) lo = m; else hi = m; }
+      return Math.abs(xs[lo] - x) <= Math.abs(xs[hi] - x) ? lo : hi;
+    }
+    function onChartMove(e) {
+      const { tab, X0, X1, pw, sx } = activeChart;
+      const svgEl = e.currentTarget, rect = svgEl.getBoundingClientRect();
+      const px = (e.clientX - rect.left) * (CHW / rect.width);
+      const xv = X0 + (px - CML) / pw * (X1 - X0);
+      if (xv < X0 || xv > X1) return;
+      const parts = [];
+      tab.series.forEach(s => {
+        if (s.kind === 'scatter') return;
+        if (xv < s.x[0] - 1e-9 || xv > s.x[s.x.length - 1] + 1e-9) return;
+        const i = Math.min(nearestIdx(s.x, xv), s.x.length - 1);
+        let j = s.x[i] <= xv ? i : i - 1; j = Math.max(0, Math.min(j, s.x.length - 2));
+        const f = s.x.length > 1 ? (xv - s.x[j]) / ((s.x[j + 1] - s.x[j]) || 1) : 0;
+        const y = s.x.length > 1 ? s.y[j] + f * (s.y[j + 1] - s.y[j]) : s.y[0];
+        parts.push(`${s.short || s.name}: ${fmtVal(y)}`);
+      });
+      const cross = document.getElementById('chart-cross');
+      cross.setAttribute('x1', sx(xv).toFixed(1)); cross.setAttribute('x2', sx(xv).toFixed(1)); cross.setAttribute('visibility', 'visible');
+      chartReadoutEl.textContent = `${tab.xShort}=${fmtVal(xv)}  |  ` + parts.join('  ·  ');
+    }
+
+    /**
+     * Activate a Specific Subsystem & Apply Dynamic Theme Accents
+     */
+    function selectSubsystem(index, forceCamera = true, scrollTopIfDown = true) {
+      if (index < 0) index = SUBSYSTEMS.length - 1;
+      if (index >= SUBSYSTEMS.length) index = 0;
+      currentIndex = index;
+
+      const data = SUBSYSTEMS[index];
+      const th = data.theme;
+
+      if (scrollTopIfDown && window.scrollY > 120) {
+        scrollToTop3D();
+      }
+
+      // 1. Update Navigation Tab & Progress Dot Styles
+      SUBSYSTEMS.forEach((_, idx) => {
+        const tabBtn = document.getElementById(`tab-btn-${idx}`);
+        const dotBtn = document.getElementById(`dot-btn-${idx}`);
+        const isActive = idx === index;
+
+        if (isActive) {
+          tabBtn.className = 'px-3 py-1.5 rounded-lg font-mono text-[11px] sm:text-xs font-semibold whitespace-nowrap transition cursor-pointer border bg-white/15 border-cyan-400/70 text-white shadow-[0_0_15px_rgba(6,182,212,0.25)]';
+          dotBtn.className = `h-2.5 w-7 rounded-full ${th.dotBg} transition-all cursor-pointer`;
+        } else {
+          tabBtn.className = 'px-3 py-1.5 rounded-lg font-mono text-[11px] sm:text-xs font-medium whitespace-nowrap transition cursor-pointer border bg-white/5 border-white/10 text-slate-400 hover:text-slate-100 hover:border-white/25';
+          dotBtn.className = 'h-2.5 w-2.5 rounded-full bg-slate-300 hover:bg-slate-400 transition-all cursor-pointer';
+        }
+      });
+
+      // 2. Trigger Smooth 3D Camera Glide & Cutaway State
+      if (forceCamera) {
+        targetCamPos.set(data.cameraPos.x, data.cameraPos.y, data.cameraPos.z);
+        targetLookAt.set(data.cameraTarget.x, data.cameraTarget.y, data.cameraTarget.z);
+        isCameraLerping = true;
+        if (index === 0) autoOrbitOverview = true;
+      }
+      updateXrayButtonUI();
+      applyShellAndInternalsState();
+
+      // 3. Update Top Garage HUD Readouts
+      hudAccentDotEl.style.backgroundColor = th.hex;
+      hudTargetNameEl.textContent = data.hudTitle;
+      hudUnitTagEl.textContent = data.unitBadge;
+      hudUnitTagEl.style.color = th.hex;
+
+      // 4. Update Presentation Deck Theme & Content
+      slideTopBarEl.className = `absolute top-0 inset-x-0 h-1 ${th.barBg} transition-colors duration-300`;
+      slideUnitBadgeEl.textContent = data.unitBadge;
+      slideUnitBadgeEl.className = `rounded-md bg-slate-900 ${th.badgeText} font-mono text-xs font-semibold px-3 py-1 tracking-wide`;
+      slideTitleEl.textContent = data.slideTitle;
+      slideTakeawayEl.textContent = data.takeaway;
+      slideCounterEl.textContent = `0${index + 1} / 0${SUBSYSTEMS.length}`;
+      slideCounterEl.className = th.counterText;
+
+      takeawayIconEl.className = `mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${th.iconBg} text-white font-mono text-xs font-bold shadow-sm`;
+      takeawayLabelEl.className = `font-mono text-[11px] font-bold uppercase tracking-wider ${th.labelText}`;
+      formulaLabelEl.className = `font-mono text-[10px] font-semibold uppercase tracking-widest ${th.badgeText}`;
+      slideFormulaEl.textContent = data.formula;
+
+      // 4-Card KPI Strip
+      kpiStripEl.innerHTML = data.kpis.map((kpi) => `
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-[0_4px_20px_rgba(15,23,42,0.03)] p-5 flex flex-col justify-between hover:border-slate-300 transition">
+          <div class="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500">${kpi.label}</div>
+          <div class="my-2 font-mono text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight">${kpi.value}</div>
+          <div class="text-xs font-mono font-medium ${th.pillBg} border rounded-md px-2.5 py-1 w-fit">
+            ${kpi.sub}
+          </div>
+        </div>
+      `).join('');
+
+      // Full-Width Spec Table Rows
+      specTableBodyEl.innerHTML = data.specs.map((row) => `
+        <tr class="hover:bg-slate-50/90 transition-colors">
+          <td class="py-3.5 px-4 font-semibold text-slate-800">${row.param}</td>
+          <td class="py-3.5 px-4 font-mono text-xs text-slate-500">${row.symbol}</td>
+          <td class="py-3.5 px-4">
+            <span class="inline-block rounded-md ${th.pillBg} border px-2.5 py-0.5 font-mono text-xs font-semibold">
+              ${row.nominal}
+            </span>
+          </td>
+          <td class="py-3.5 px-4">
+            <span class="inline-block rounded-md bg-slate-100 border border-slate-200 px-2.5 py-0.5 font-mono text-xs font-medium text-slate-700">
+              ${row.peak}
+            </span>
+          </td>
+          <td class="py-3.5 px-4 font-mono text-xs text-slate-600">${row.unit}</td>
+          <td class="py-3.5 px-4 font-mono text-xs text-slate-500">${row.ref}</td>
+        </tr>
+      `).join('');
+
+      // Analytical Notes Cards
+      notesContainerEl.innerHTML = data.notes.map((note) => `
+        <div class="rounded-xl border border-slate-200/90 bg-slate-50/70 p-4">
+          <div class="flex items-center gap-2 mb-1.5">
+            <span class="h-2 w-2 rounded-full ${th.dotBg}"></span>
+            <h4 class="font-display text-sm font-bold text-slate-900">${note.title}</h4>
+          </div>
+          <p class="text-xs sm:text-sm leading-relaxed text-slate-600">${note.desc}</p>
+        </div>
+      `).join('');
+
+      currentChartTab = 0;
+      renderChartTabs();
+
+      // Bottom Prev / Next Labels & Button Accent
+      const prevIdx = (index - 1 + SUBSYSTEMS.length) % SUBSYSTEMS.length;
+      const nextIdx = (index + 1) % SUBSYSTEMS.length;
+      prevSlideLabelEl.textContent = SUBSYSTEMS[prevIdx].shortName;
+      nextSlideLabelEl.textContent = SUBSYSTEMS[nextIdx].shortName;
+      btnNextSlideEl.className = `w-full sm:w-auto flex items-center justify-center gap-2.5 rounded-xl ${th.btnBg} text-white px-5 py-3 text-sm font-semibold shadow-sm transition cursor-pointer`;
+
+      // Trigger subtle slide animation
+      slideContainerEl.classList.remove('slide-animate');
+      void slideContainerEl.offsetWidth;
+      slideContainerEl.classList.add('slide-animate');
+    }
+
+    /**
+     * Step Forward / Backward Through Subsystems
+     */
+    function stepSubsystem(delta) {
+      selectSubsystem(currentIndex + delta, true, true);
+    }
+
+    /**
+     * Presenter Keyboard Shortcuts (Arrows, Keys 1-5, X for Cutaway, Esc)
+     */
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+        e.preventDefault();
+        stepSubsystem(1);
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        stepSubsystem(-1);
+      } else if (e.key >= '1' && e.key <= '5') {
+        e.preventDefault();
+        selectSubsystem(parseInt(e.key, 10) - 1, true, true);
+      } else if (e.key === 'x' || e.key === 'X') {
+        e.preventDefault();
+        toggleXray();
+      } else if (e.key === 'Escape' || e.key === '0') {
+        e.preventDefault();
+        manualXray = false;
+        selectSubsystem(0, true, true);
+      }
+    });
+
+    // Initialize 3D Stage & UI on Window Load
+    window.addEventListener('load', () => {
+      initNavigation();
+      initThreeScene();
+      selectSubsystem(0, true, false);
+      animate();
+    });
+  </script>
+</body>
+</html>
